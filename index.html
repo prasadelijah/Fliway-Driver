@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run Sequencer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: depot-floor practical — a tool used at 7am with a scanner in one hand
+   IDEA: the driver's run card / loading manifest
+   PICTURE: the live sequence itself, with a route sketch and a truck side-view showing where each stop sits
+   COLOUR and TYPE: Fliway dark blue + lime + white; Barlow Condensed numbers, Barlow body
+   LAYOUT: brand bar, controls + route/truck panel, then the full sequence table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#08142b);--panel:light-dark(#f2f5fa,#0f1f3d);--ink:light-dark(#0b1a33,#eef3fb);--mute:light-dark(#566278,#9fb0cc);--line:light-dark(#d8dfea,#22365a);--blue:#0b2a5b;--blue2:light-dark(#0b2a5b,#3d6fd1);--lime:#a4d233;--limeInk:light-dark(#4d7406,#b9e650);--red:light-dark(#c62828,#ff7b72);--sea:light-dark(#dcebf7,#0b2240);--amber:light-dark(#9a6200,#ffc857)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--blue);color:#fff;padding:14px max(4vw,16px)}
+.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mark{width:34px;height:34px;border-radius:8px;background:var(--lime);display:grid;place-items:center;color:var(--blue);font:700 20px "Barlow Condensed"}
+.top h1{font-size:30px;margin:0}
+.top p{margin:0;color:#c9d6ee;font-size:15px}
+.top .sp{flex:1}
+</style>
+<header class="top"><div class="wrap">
+  <div class="mark" aria-hidden="true">F</div>
+  <div><h1>Run Sequencer</h1><p>FME run sheet in → stop order for the scanner, load order for the truck</p></div>
+  <div class="sp"></div>
+  
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:24px;margin:0 0 10px}
+.drop{border:2px dashed var(--blue2);border-radius:12px;padding:18px;text-align:center;background:var(--bg);transition:background .15s}
+.drop.on{background:color-mix(in srgb,var(--lime) 18%,var(--bg))}
+.drop strong{display:block;font:700 22px "Barlow Condensed";color:var(--blue2)}
+.drop p{margin:4px 0 12px;color:var(--mute);font-size:15px}
+.tray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px}.tray:empty{display:none}
+.th{position:relative;width:110px;height:70px;border-radius:8px;overflow:hidden;border:2px solid var(--blue2);background:#fff}
+.th img{width:100%;height:100%;object-fit:cover;object-position:left top}
+.th button{position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;border:0;background:#0b2a5bcc;color:#fff;font-size:14px;line-height:1}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.go{background:var(--lime);color:#0b2a5b;border-color:var(--lime);font-weight:700}
+.btn:disabled{opacity:.5;cursor:default}
+textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);font-size:15px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.fields label,.opt label{font-size:14px;color:var(--mute);display:block}
+.fields input,.fields select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:16px}
+.pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
+.depot{min-height:44px;padding:6px 10px;border-radius:10px;background:var(--blue);color:#fff;font-weight:600;line-height:1.2;font-size:15px}.depot span{font-weight:400;font-size:13px;color:#c9d6ee}
+.opt{margin-top:14px;display:grid;gap:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:none;min-height:40px;padding:6px 12px;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--blue)}
+.status{margin-top:10px;font-size:15px;min-height:22px}
+.status.err{color:var(--red)}.status.ok{color:var(--limeInk)}
+.sample{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<main class="band"><div class="wrap grid">
+  <section class="card" aria-labelledby="inTitle">
+    <h2 id="inTitle">1 · Load the run sheet</h2>
+    <div class="drop" id="drop" tabindex="0" aria-label="Paste or drop run sheet screenshots">
+      <strong>Paste screenshots here — Ctrl+V</strong>
+      <p>Snip the FME grid (Win+Shift+S), then Ctrl+V anywhere on this page. Paste several if the run goes over one screen. CSVs and copied rows work too.</p>
+      <div class="tray" id="tray"></div>
+      <button class="btn go" id="readImgs" hidden style="margin-bottom:10px"></button>
+      <div class="row" style="justify-content:center">
+        <label class="btn pri" for="file" style="display:inline-flex;align-items:center">Choose file</label>
+        <input id="file" type="file" accept="image/*,.csv,.txt,.tsv" multiple hidden>
+      </div>
+    </div>
+    <textarea id="paste" placeholder="…or paste copied rows here (headers like Con No, Customer, Address, Suburb, Cube)" aria-label="Paste run sheet rows"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" id="readText">Read pasted rows</button><button class="btn" id="addStop">+ Add stop</button><button class="btn" id="clearAll">Clear</button></div>
+    <div class="status" id="status" role="status"></div>
+
+    <div class="fields">
+      <div><label for="fRun">Run</label><input id="fRun" list="runs" autocomplete="off"></div>
+      <div><label for="fDriver">Driver</label><input id="fDriver" list="drivers" autocomplete="off"></div>
+      <div><label for="fTruck">Truck</label><input id="fTruck" placeholder="e.g. C551" autocomplete="off"></div>
+      <div><label for="fClass">Truck class</label><select id="fClass"><option value="1">Class 1</option><option value="2" selected>Class 2</option><option value="4">Class 4</option></select></div>
+      <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
+      <div><label for="fStart">Driver starts</label><input id="fStart" type="time" value="07:00"></div>
+      <div><label for="fLeave">Leaves depot</label><input id="fLeave" type="time" value="08:30"></div>
+      <label class="chk pre" style="grid-column:1/-1"><input type="checkbox" id="optPre"> <span><b>Truck pre-loaded</b> — driver leaves 15 min after start (pre-start check only)</span></label>
+      <div><label for="fRegion">Branch region</label><select id="fRegion"></select></div>
+      <div><label for="fDepotAddr">Depot (start / finish)</label><input id="fDepotAddr" placeholder="e.g. 12 Example Road, Suburb" autocomplete="off"></div>
+    </div>
+    <datalist id="runs"><option>CBD Tauranga</option><option>Rotorua</option><option>Lakes / Tauriko</option><option>Papamoa + Mount</option><option>Te Puke / Coast</option><option>Taupō</option><option>North / Whangamatā</option><option>Ōpōtiki</option><option>Whitianga / Coromandel</option><option>HD Coast</option><option>HD North</option><option>HD Local</option><option>HD Taupō + Rotorua</option><option>HD Tūrangi</option></datalist>
+    <datalist id="drivers"><option>Grace</option><option>Chris</option><option>Paul</option><option>Aidan</option><option>Jora</option><option>Keith</option><option>Tim</option><option>Mark</option><option>Chevy</option><option>Harley</option></datalist>
+
+    <details class="more"><summary>Route options</summary>
+    <div class="opt">
+      <div><label>First drop</label><div class="seg" id="segDir"><button data-v="near" aria-pressed="true">Nearest first</button><button data-v="far" aria-pressed="false">Furthest first</button></div></div>
+      <label class="chk"><input type="checkbox" id="optPick"> Pickups after all deliveries (keeps the deck clear)</label>
+      <label class="chk"><input type="checkbox" id="optHome" checked> Run finishes back at depot</label>
+      <label class="chk"><input type="checkbox" id="optDue"> Use drop-off windows as a guide (worth up to ~10 min of extra driving per job)</label>
+      <p style="font-size:14px;color:var(--mute);margin:0">Times use 60 km/h average + 8 min a stop (+1 min per item over 3). Breaks follow the Class 2 work-time rule: a 30-min break every 5½ h of work time, taken at the last stop before the limit.</p>
+    </div>
+    </details>
+  </section>
+
+<style>
+.right{display:grid;gap:16px;align-content:start}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:var(--blue);color:#fff;border-radius:12px;padding:12px}
+.kpi .num{font-size:clamp(28px,4vw,40px)}
+.kpi span{font-size:13px;color:#c9d6ee}
+.kpi.lime{background:var(--lime);color:#0b2a5b}.kpi.lime span{color:#24410a}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mapc,.mapc *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mapc{height:440px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none;cursor:grab}
+.mapc.grab{cursor:grabbing}
+@media(max-width:600px){.mapc{height:360px}}
+.tip{position:absolute;z-index:3;max-width:280px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 6px 20px #0004;pointer-events:none}
+.tip b{font:700 18px 'Barlow Condensed'}.tip .m{color:var(--mute);font-size:13px}.tip ul{margin:6px 0 0;padding-left:16px}
+#map .dot{cursor:pointer}#map .dot:hover circle{stroke:#a4d233;stroke-width:3.5}
+.mapbtns{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+.mapbtns button{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:700;box-shadow:0 1px 3px #0003}
+.gm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px;margin-top:-6px}
+.gm a{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:10px;background:var(--blue);color:#fff;text-decoration:none;font-weight:600}
+.truckc{height:150px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.cap{font-size:14px;color:var(--mute);margin:-8px 0 0}
+.enst{margin:0;font-size:14px;color:var(--mute);padding:8px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}.enst.ok{color:var(--limeInk)}.enst.err{color:var(--red)}
+.plan{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.plan h3{margin:0 0 8px;font-size:22px}
+.plan ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.plan li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;padding:5px 8px;border-radius:8px;font-size:15px;align-items:baseline}
+.plan li b{font:700 18px "Barlow Condensed";color:var(--blue2)}
+.plan li.brk{background:color-mix(in srgb,var(--lime) 35%,transparent);font-weight:600}
+.plan li.key{background:var(--blue);color:#fff}.plan li.key b{color:var(--lime)}
+.plan li.warn{color:var(--red);font-weight:600}
+.runrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:10px}
+#revBtn{font-size:18px}
+@media(max-width:520px){.runrow{grid-template-columns:1fr 1fr}.runrow #pdfTop{grid-column:1/-1}}
+.runb{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
+.runb.on{background:var(--lime);color:#0b2a5b;border-color:#0b2a5b;box-shadow:0 0 0 3px color-mix(in srgb,var(--lime) 45%,transparent)}
+.dirty{margin:0;font-weight:600;color:var(--amber)}
+.sendb{background:#25d366;color:#06331a;border-color:#1fb457;font-weight:700;font-size:19px;min-height:54px}
+.sendbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.sendbox textarea{min-height:220px;font:14px/1.4 ui-monospace,Consolas,monospace}
+.sendbox .m{margin:0;font-size:14px;color:var(--mute)}
+#waSend{display:inline-flex;align-items:center;text-decoration:none}
+.bigp{min-height:64px;font-size:22px;border-radius:14px;width:100%}
+.more{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:14px}
+.more summary{cursor:pointer;font-weight:600;min-height:28px}
+</style>
+  <section class="right" aria-label="Run summary">
+    <div class="kpis">
+      <div class="kpi"><div class="num" id="kStops">0</div><span>stops</span></div>
+      <div class="kpi"><div class="num" id="kCube">0</div><span>cube</span></div>
+      <div class="kpi"><div class="num" id="kKm">0</div><span>est. km</span></div>
+      <div class="kpi lime"><div class="num" id="kFull">0%</div><span id="kFullL">truck full</span></div>
+    </div>
+    <div class="runrow"><button class="btn runb bigp" id="runTop">▶ Run</button><button class="btn bigp" id="revBtn" title="Same area order, opposite direction">⇄ Reverse</button><button class="btn go bigp" id="pdfTop">Print driver sheet</button></div>
+    <div class="areas" id="areaRow" hidden><span class="lbl">Area order:</span><span id="areaChips"></span></div>
+    <p class="dirty" id="dirtyNote" hidden>Settings changed — press ▶ Run to re-order the stops.</p>
+    <button class="btn bigp sendb" id="sendBtn">📱 Send to driver (text / WhatsApp)</button>
+    <div class="sendbox" id="sendBox" hidden>
+      <p class="m">Each stop has its own Google Maps link: the driver taps it and navigation starts. No app or login needed.</p>
+      <textarea id="sendText" readonly aria-label="Message for the driver"></textarea>
+      <div class="row" id="appRow" hidden><button class="btn go" id="copyApp">Copy driver app link</button><a class="btn" id="openApp" target="_blank" rel="noopener">Preview</a></div>
+      <div class="row"><button class="btn pri" id="copySend">Copy message</button><a class="btn go" id="waSend" target="_blank" rel="noopener">Open in WhatsApp</a><button class="btn" id="closeSend">Close</button></div>
+      <p class="m" id="sendNote"></p>
+    </div>
+    <p class="cap" style="margin:0">Print: day plan, stop order for the scanner, load order for the truck, route map.</p>
+    <p class="enst" id="enStatus" role="status">Starting road data…</p>
+    <div class="plan" aria-label="Day plan"><h3>Day plan</h3><ol id="plan"></ol></div>
+    <details class="more" id="extras" open><summary>Map, Google Maps QR codes &amp; truck view (optional)</summary>
+    <div style="display:grid;gap:16px;margin-top:12px">
+    <div class="fig mapc" id="mapBox"><svg id="map" role="img" aria-label="Map of the route with numbered stops"></svg>
+      <div class="tip" id="mapTip" hidden></div><div class="mapbtns"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button><button id="zFit" aria-label="Fit route">⤢</button></div></div>
+    <div class="gm"><span>Google Maps, in order:</span><span id="gmLinks"></span></div>
+    <div class="fig truckc"><svg id="truck" role="img" aria-label="Truck load plan, nose to door"></svg></div>
+    <p class="cap">Load from the nose first. Stop 1 goes in last, right at the door.</p>
+    <label class="chk"><input type="checkbox" id="optExtras"> Add Google Maps QR codes under the map on the printout</label>
+    </div></details>
+  </section>
+</div></main>
+
+<style>
+.areas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.areas .lbl{font-weight:600;margin-right:4px}
+.chip{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.chip span{color:var(--mute);font-weight:400;font-size:13px}.chip b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--lime);color:#0b2a5b;font-size:13px}
+.chip.clr.sel{border-color:var(--blue2);color:var(--blue2);font-weight:600}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}.chip.on span{color:#c9d6ee}.chip.clr{font-weight:400;color:var(--mute)}
+.win{margin:0 0 10px;font-size:15px}
+.seqband{background:var(--panel);border-top:1px solid var(--line)}
+.seqhead{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:14px}
+.seqhead h2{font-size:clamp(28px,3.4vw,40px);margin:0;flex:1 1 280px}
+table{width:100%;border-collapse:collapse;background:var(--bg);border-radius:12px;overflow:hidden}
+th{font-size:13px;color:var(--mute);font-weight:600;text-align:left;padding:10px 8px;border-bottom:2px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.drag{opacity:.4}
+tr.over td{border-top:3px solid var(--lime)}
+.c-addr{min-width:230px}.c-job{width:120px}
+.jc{display:block;font:600 11px Barlow;color:var(--limeInk);white-space:nowrap}
+tr.gcont td{border-top:0}tr.gcont td.sn{border-left:4px solid var(--lime)}tr.gcont .mv button[data-act=up],tr.gcont .mv button[data-act=down]{visibility:hidden}
+.sn{font:700 30px "Barlow Condensed";color:var(--blue2);text-align:center;width:52px}
+.tp{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700;font-size:14px;border:0;cursor:pointer}
+.tp.D{background:var(--blue);color:#fff}.tp.P{background:var(--lime);color:#0b2a5b}
+td input{width:100%;border:1px solid transparent;border-radius:6px;padding:6px;background:transparent;font-size:16px}
+td input:hover,td input:focus{border-color:var(--line);background:var(--panel)}
+td.r input{text-align:right}
+.loc{font-size:13px;white-space:nowrap}
+.loc.ok{color:var(--limeInk)}.loc.bad{color:var(--red)}
+.loc select{font-size:14px;min-height:36px;border:1px solid var(--red);border-radius:6px;background:var(--bg);max-width:150px}
+.mv{display:flex;gap:4px}
+.mv button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:16px}
+.hand{cursor:grab;color:var(--mute);font-size:20px;text-align:center;width:28px;user-select:none}
+.cl{font-size:12px;color:var(--mute);padding-left:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.eta{white-space:nowrap;font-size:14px}.eta span{color:var(--mute);margin-left:2px}.eta.late span{color:var(--red);font-weight:700}.eta.late span::after{content:" late"}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+@media(max-width:700px){
+  thead{display:none}
+  tbody tr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:2px 8px;padding:10px 6px;border-bottom:1px solid var(--line)}
+  tbody td{border:0;padding:2px}
+  td.sn{grid-row:span 4}
+  td.hand{display:none}
+  td.mvc{grid-column:3;grid-row:1}
+  td.full{grid-column:2 / 4}
+}
+</style>
+<section class="band seqband" aria-labelledby="seqTitle"><div class="wrap">
+  <div class="seqhead">
+    <h2 id="seqTitle">2 · Stop order</h2>
+    <button class="btn runb" id="reseq">▶ Run</button>
+    <button class="btn" id="copyOrder">Copy job order</button>
+    <button class="btn" id="csvBtn">CSV</button>
+    <button class="btn go" id="pdfBtn">Print driver sheet</button>
+  </div>
+  <p class="win" id="winRow" hidden></p>
+  <p class="sample" id="sampleNote" hidden></p>
+  <div class="scroll"><table id="tbl">
+    <thead><tr><th></th><th>#</th><th>Type</th><th>Job / con</th><th>Receiver</th><th>Address</th><th>Suburb / town</th><th style="text-align:right">Qty</th><th style="text-align:right">Cube</th><th>Due · ETA</th><th>Area</th><th></th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+  <p class="status" id="outStatus" role="status"></p>
+  <p class="sample">Drag rows (or use ↑ ↓) to tweak the order — manual changes stay until you press ▶ Run. Settings and address edits wait for ▶ Run too. Click D/P to flip delivery ↔ pickup.</p>
+</div></section>
+
+<style>
+.foot{font-size:15px;color:var(--mute)}
+.foot details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:10px}
+.foot summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:28px}
+.caps{display:grid;grid-template-columns:repeat(3,minmax(0,140px));gap:10px;margin-top:10px}
+.caps input{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--bg)}
+</style>
+<footer class="band foot"><div class="wrap">
+  <p style="font-size:13px">Addresses and roads: © OpenStreetMap contributors (ODbL), including LINZ address data.</p>
+  <details><summary>How the order is worked out</summary>
+    <p>Every address is matched to the official NZ address list (LINZ, via OpenStreetMap), so each stop is pinned to the actual property. Jobs at the same address become one stop. The tool then works out real truck drive times between every pair of stops over the whole road network (one-way streets and roundabouts included) and tests thousands of stop orders, keeping the one with the shortest day. With “Aim to hit time due” on, late deliveries cost extra so early jobs move forward. Rows marked “Street only” matched the street but not the number; check those. Data is a 2026 snapshot; new subdivisions may be missing.</p>
+  </details>
+  <details><summary>Driver app address</summary>
+    <p>Leave blank: the driver page is built into this site (driver/). Only fill this in if the driver page is hosted somewhere else.</p>
+    <input id="fDriverBase" type="url" placeholder="https://…" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)">
+  </details>
+  <details><summary>Truck capacities (cube)</summary>
+    <div class="caps">
+      <label>Class 1<input id="cap1" type="number" min="1" value="15"></label>
+      <label>Class 2<input id="cap2" type="number" min="1" value="20"></label>
+      <label>Class 4<input id="cap4" type="number" min="1" value="25"></label>
+    </div>
+  </details>
+</div></footer>
+
+<script type="application/json" id="mapdata">{"coast":[[[-36.6251,175.8477],[-36.6152,175.8428],[-36.6086,175.8363],[-36.6051,175.8278],[-36.6039,175.8167],[-36.5777,175.8058],[-36.5698,175.7992],[-36.5766,175.772],[-36.5875,175.7769],[-36.5915,175.7845],[-36.5932,175.7928],[-36.5971,175.7992],[-36.6008,175.801],[-36.6043,175.8014],[-36.6074,175.8005],[-36.6101,175.7992],[-36.6145,175.7964],[-36.6183,175.7949],[-36.6218,175.7975],[-36.6266,175.8097],[-36.6285,175.8179],[-36.6288,175.8221],[-36.6291,175.8286],[-36.6286,175.8351],[-36.6272,175.8413],[-36.6251,175.8477]],[[-36.9568,175.2625],[-36.9602,175.2754],[-36.9641,175.2835],[-36.9996,175.319],[-37.0095,175.326],[-37.0213,175.3311],[-37.0359,175.3338],[-37.059,175.3327],[-37.1287,175.3201],[-37.1516,175.3247],[-37.1733,175.3363],[-37.1922,175.3517],[-37.2072,175.3672],[-37.2238,175.4033],[-37.2249,175.4479],[-37.2155,175.4935],[-37.2004,175.5322],[-37.1939,175.5402],[-37.1872,175.5435],[-37.1821,175.5488],[-37.1799,175.5628],[-37.1845,175.571],[-37.1951,175.574],[-37.2175,175.5733],[-37.2372,175.5786],[-37.2492,175.5918],[-37.2516,175.6095],[-37.242,175.6279],[-37.2385,175.6123],[-37.228,175.6017],[-37.2131,175.5957],[-37.1814,175.5915],[-37.1547,175.5823],[-37.142,175.5801],[-37.1119,175.5628],[-37.0973,175.5596],[-37.0446,175.5607],[-37.0322,175.5559],[-37.0241,175.5514],[-36.9625,175.5278],[-36.9509,175.5208],[-36.9391,175.5112],[-36.9294,175.499],[-36.9146,175.4739],[-36.9055,175.4634],[-36.8948,175.4573],[-36.8842,175.4541],[-36.8741,175.4489],[-36.8647,175.4362],[-36.8585,175.4573],[-36.862,175.4813],[-36.8617,175.5032],[-36.8448,175.5179],[-36.8454,175.4852],[-36.8434,175.4697],[-36.8373,175.4559],[-36.8336,175.4683],[-36.8312,175.4807],[-36.8269,175.4912],[-36.8168,175.4976],[-36.8166,175.4889],[-36.8144,175.4823],[-36.8115,175.4764],[-36.8093,175.4702],[-36.7979,175.5205],[-36.7861,175.5371],[-36.7615,175.5322],[-36.7704,175.5163],[-36.7753,175.5112],[-36.7656,175.5044],[-36.7553,175.4994],[-36.745,175.4988],[-36.735,175.5051],[-36.7048,175.4824],[-36.6782,175.4895],[-36.6539,175.5025],[-36.6313,175.4976],[-36.6279,175.4891],[-36.6262,175.4778],[-36.623,175.4678],[-36.6142,175.4634],[-36.6116,175.4605],[-36.5909,175.4424],[-36.5829,175.4246],[-36.5715,175.3872],[-36.5593,175.3706],[-36.546,175.3621],[-36.5296,175.3571],[-36.491,175.3543],[-36.4768,175.3625],[-36.4768,175.3826],[-36.4804,175.4072],[-36.4747,175.4404],[-36.4797,175.447],[-36.4877,175.4512],[-36.4968,175.4573],[-36.5047,175.4612],[-36.5077,175.4634],[-36.5108,175.4673],[-36.5146,175.4754],[-36.5305,175.4959],[-36.5315,175.5061],[-36.5077,175.5322],[-36.5265,175.5505],[-36.5517,175.562],[-36.5774,175.5603],[-36.5971,175.5384],[-36.6108,175.5593],[-36.6111,175.582],[-36.6158,175.5999],[-36.6422,175.6074],[-36.6676,175.6101],[-36.6806,175.6074],[-36.6762,175.5969],[-36.6677,175.5838],[-36.6699,175.5741],[-36.6784,175.5706],[-36.6899,175.5767],[-36.694,175.5881],[-36.6905,175.617],[-36.6933,175.6279],[-36.7045,175.6345],[-36.7149,175.631],[-36.7248,175.6243],[-36.735,175.6211],[-36.7638,175.6281],[-36.7667,175.6421],[-36.7411,175.6825],[-36.736,175.6681],[-36.735,175.6621],[-36.7258,175.6691],[-36.7223,175.6817],[-36.7242,175.6956],[-36.7311,175.7068],[-36.7359,175.719],[-36.7302,175.7337],[-36.7138,175.7581],[-36.7084,175.7764],[-36.7076,175.7907],[-36.7122,175.8034],[-36.7241,175.8167],[-36.7257,175.8278],[-36.7194,175.8413],[-36.7184,175.8517],[-36.735,175.8538],[-36.7481,175.8483],[-36.7516,175.8381],[-36.7486,175.8097],[-36.7535,175.8049],[-36.7828,175.7857],[-36.7897,175.7726],[-36.798,175.7468],[-36.8063,175.7344],[-36.8239,175.7184],[-36.8448,175.7036],[-36.8527,175.7156],[-36.86,175.7149],[-36.8673,175.7111],[-36.8752,175.7136],[-36.8842,175.7248],[-36.8904,175.7368],[-36.8899,175.7449],[-36.879,175.7439],[-36.8686,175.7598],[-36.8372,175.752],[-36.8237,175.765],[-36.8329,175.787],[-36.8258,175.8278],[-36.841,175.8508],[-36.852,175.8545],[-36.8779,175.8532],[-36.8886,175.8576],[-36.905,175.8732],[-36.9129,175.8776],[-36.926,175.8818],[-36.9738,175.8879],[-37.0056,175.8846],[-37.0114,175.8849],[-37.0213,175.8869],[-37.032,175.8805],[-37.0431,175.8723],[-37.0534,175.868],[-37.0603,175.8731],[-37.0548,175.8838],[-37.0441,175.8953],[-37.0359,175.9016],[-37.0546,175.9197],[-37.0798,175.9163],[-37.1061,175.9016],[-37.1287,175.8849],[-37.1371,175.8838],[-37.1404,175.8939],[-37.1423,175.9072],[-37.1458,175.9159],[-37.1581,175.9193],[-37.1872,175.9178],[-37.2004,175.9227],[-37.195,175.9131],[-37.1871,175.9056],[-37.1772,175.9001],[-37.1663,175.8955],[-37.1663,175.8879],[-37.1913,175.8924],[-37.2131,175.8999],[-37.2306,175.9014],[-37.242,175.8879],[-37.2548,175.9219],[-37.2641,175.9336],[-37.2824,175.9431],[-37.3215,175.953],[-37.3615,175.9568],[-37.3774,175.9611],[-37.4086,175.9793],[-37.4233,175.9836],[-37.4304,175.9866],[-37.4391,176.0007],[-37.4474,176.0046],[-37.4605,176.0042],[-37.4587,175.9993],[-37.4529,175.9917],[-37.4543,175.9836],[-37.4699,175.9754],[-37.4765,175.9849],[-37.4816,176.0251],[-37.4874,176.0418],[-37.4964,176.0597],[-37.5073,176.0765],[-37.5188,176.0902],[-37.5322,176.1004],[-37.5617,176.1162],[-37.5738,176.1245],[-37.5953,176.1531],[-37.6077,176.1652],[-37.6249,176.1691],[-37.6026,176.1333],[-37.5978,176.1213],[-37.5966,176.106],[-37.5986,176.091],[-37.5964,176.0757],[-37.5841,176.0593],[-37.5795,176.0695],[-37.5704,176.1008],[-37.5509,176.0659],[-37.5385,176.0492],[-37.5256,176.0354],[-37.5159,176.0159],[-37.5148,175.9899],[-37.5219,175.9431],[-37.5279,175.9492],[-37.539,175.9583],[-37.5431,175.9631],[-37.5488,175.9595],[-37.5558,175.9566],[-37.5632,175.9553],[-37.5704,175.9568],[-37.5778,175.9634],[-37.5789,175.9694],[-37.5774,175.9745],[-37.5772,175.9773],[-37.5805,175.9826],[-37.5822,175.9932],[-37.5841,175.9972],[-37.5895,175.999],[-37.5956,175.9966],[-37.601,175.9925],[-37.6044,175.991],[-37.6269,175.9956],[-37.6318,175.9972],[-37.6365,176.0023],[-37.6386,176.0075],[-37.6393,176.0251],[-37.637,176.033],[-37.632,176.0383],[-37.627,176.0422],[-37.6249,176.0457],[-37.632,176.0633],[-37.6441,176.0716],[-37.6586,176.0774],[-37.6734,176.0872],[-37.6647,176.1027],[-37.6706,176.1126],[-37.6813,176.1211],[-37.6871,176.1314],[-37.6818,176.1457],[-37.6715,176.1507],[-37.6633,176.1574],[-37.6659,176.1765],[-37.6728,176.19],[-37.6817,176.1956],[-37.694,176.1968],[-37.7109,176.1965],[-37.7199,176.2015],[-37.7195,176.2141],[-37.7158,176.23],[-37.7143,176.2449],[-37.6659,176.2312],[-37.6362,176.2088],[-37.622,176.2035],[-37.6183,176.2168],[-37.6318,176.2363],[-37.6825,176.2717],[-37.6939,176.2961],[-37.6993,176.3234],[-37.7228,176.3838],[-37.7281,176.4128],[-37.7322,176.4242],[-37.7511,176.4483],[-37.7553,176.4606],[-37.7553,176.4906],[-37.7594,176.4954],[-37.7658,176.4998],[-37.7688,176.5066],[-37.7621,176.5186],[-37.8777,176.7183],[-37.8932,176.7588],[-37.9015,176.822],[-37.9199,176.8822],[-37.9277,176.9502],[-37.9553,177.0049],[-37.9653,177.0979],[-37.9819,177.1355],[-37.9819,177.0769],[-37.9846,177.0659],[-37.9909,177.072],[-38.0169,177.1182],[-38.0217,177.131],[-38.0235,177.1455],[-38.0182,177.1584],[-38.0061,177.1608],[-37.9923,177.1565],[-37.9819,177.1492],[-37.9784,177.166],[-37.9831,177.1758],[-37.9904,177.1841],[-37.9955,177.197],[-37.9955,177.2625],[-37.9977,177.2649],[-38.0126,177.2759],[-38.0159,177.2817],[-38.0143,177.2864],[-38.0109,177.2908],[-38.0092,177.2966],[-38.006,177.3006],[-37.999,177.3],[-37.9919,177.3001],[-37.9887,177.3068],[-37.988,177.318],[-37.9819,177.3479],[-37.9767,177.4375],[-37.9648,177.4614],[-37.9519,177.4795],[-37.9138,177.5568],[-37.8932,177.5874],[-37.8824,177.5978],[-37.8733,177.6018],[-37.8478,177.6017],[-37.8234,177.6184],[-37.8137,177.6216],[-37.8075,177.6276],[-37.7895,177.6693]],[[-39.0753,177.606],[-39.0719,177.444],[-39.068,177.4317],[-39.0613,177.4226],[-39.059,177.4133],[-39.0774,177.3874],[-39.1481,177.2022],[-39.1994,177.065],[-39.2115,177.0529],[-39.2336,177.0487],[-39.2555,177.0381],[-39.2752,177.0246],[-39.3009,177.0003]]],"lakes":[[[-38.7691,176.0775],[-38.7819,176.076],[-38.8019,176.0732],[-38.809,176.0446],[-38.8419,176.0289],[-38.871,176.0011],[-38.8792,175.9837],[-38.8907,175.9504],[-38.8983,175.9384],[-38.9018,175.9261],[-38.9089,175.9127],[-38.9069,175.9007],[-38.9066,175.8783],[-38.9092,175.8615],[-38.9166,175.8562],[-38.9272,175.8595],[-38.9389,175.8619],[-38.9448,175.8515],[-38.9504,175.8133],[-38.9561,175.7905],[-38.9523,175.7532],[-38.9348,175.7564],[-38.9213,175.7641],[-38.8901,175.7735],[-38.8647,175.7819],[-38.8324,175.8144],[-38.7959,175.8171],[-38.7838,175.8079],[-38.7827,175.7932],[-38.7976,175.7591],[-38.7968,175.7467],[-38.78,175.7435],[-38.7548,175.7419],[-38.7248,175.7462],[-38.6952,175.7723],[-38.674,175.8018],[-38.6617,175.8595],[-38.664,175.8656],[-38.677,175.868],[-38.6811,175.8721],[-38.6746,175.8815],[-38.6646,175.8918],[-38.6596,175.8986],[-38.6634,175.9219],[-38.6737,175.9251],[-38.692,175.9104],[-38.6987,175.9257],[-38.6877,175.9475],[-38.682,175.9639],[-38.692,175.9689],[-38.7062,175.9661],[-38.7188,175.9825],[-38.7261,175.9916],[-38.7285,176.0081],[-38.7273,176.019],[-38.7229,176.0337],[-38.7034,176.0389],[-38.6973,176.0526],[-38.6929,176.0567],[-38.6958,176.0661],[-38.7029,176.0755],[-38.7111,176.0796],[-38.7344,176.0758],[-38.7385,176.0764],[-38.7491,176.0789],[-38.7691,176.0775]],[[-38.0476,176.2255],[-38.0383,176.2376],[-38.0354,176.2605],[-38.0354,176.2876],[-38.0376,176.3119],[-38.0519,176.3226],[-38.0718,176.3283],[-38.0833,176.3204],[-38.0983,176.3197],[-38.1097,176.3083],[-38.1211,176.2983],[-38.1268,176.2862],[-38.1375,176.2719],[-38.1354,176.2597],[-38.1268,176.2455],[-38.1175,176.2398],[-38.1054,176.2419],[-38.0925,176.2241],[-38.0704,176.2162],[-38.0597,176.2169],[-38.0476,176.2255]],[[-38.7473,177.0366],[-38.7473,177.0402],[-38.7544,177.039],[-38.7596,177.0443],[-38.759,177.0515],[-38.7632,177.0586],[-38.7572,177.0657],[-38.7536,177.0691],[-38.7461,177.0681],[-38.7348,177.0604],[-38.73,177.0509],[-38.7211,177.0461],[-38.7175,177.0538],[-38.7239,177.0628],[-38.7322,177.0723],[-38.7407,177.0788],[-38.7348,177.0877],[-38.7437,177.0901],[-38.7489,177.0919],[-38.7507,177.1002],[-38.7455,177.1145],[-38.7491,177.1294],[-38.7497,177.1419],[-38.7491,177.1538],[-38.7572,177.1544],[-38.7598,177.1395],[-38.7687,177.1312],[-38.7865,177.13],[-38.7972,177.1228],[-38.7978,177.1133],[-38.7871,177.0984],[-38.7788,177.086],[-38.7842,177.0741],[-38.7854,177.0645],[-38.7901,177.055],[-38.7919,177.0455],[-38.7848,177.0419],[-38.7755,177.0457],[-38.7723,177.0396],[-38.7752,177.0259],[-38.7824,177.0235],[-38.7895,177.0175],[-38.7895,177.0104],[-38.799,177.0021],[-38.8044,176.992],[-38.7943,176.9878],[-38.7818,176.9932],[-38.7768,177.0001],[-38.7705,176.9961],[-38.7681,177.0027],[-38.7649,177.0086],[-38.761,177.0181],[-38.7568,177.0158],[-38.752,177.0241],[-38.7473,177.0366]]],"roads":[[[-36.7609,175.5362],[-36.7524,175.5532],[-36.7505,175.5775],[-36.7535,175.6212],[-36.7667,175.6255],[-36.7703,175.6431],[-36.7577,175.664],[-36.7414,175.6883],[-36.7448,175.7006],[-36.7368,175.7291],[-36.7276,175.7443],[-36.7547,175.7476],[-36.7992,175.7329],[-36.8194,175.7177]],[[-36.8194,175.7177],[-36.8387,175.703],[-36.8506,175.6875],[-36.8654,175.6875],[-36.8772,175.692],[-36.8909,175.7115],[-36.9,175.7257],[-36.9004,175.7519],[-36.897,175.7828],[-36.9122,175.8218],[-36.9468,175.8374],[-37.0159,175.8807],[-37.0553,175.8579],[-37.0754,175.8351],[-37.0872,175.8279],[-37.0982,175.856],[-37.1217,175.8731],[-37.1372,175.8736],[-37.1827,175.885],[-37.2296,175.8931]],[[-37.0872,175.8279],[-37.1029,175.8011],[-37.1267,175.7697],[-37.1489,175.749],[-37.156,175.7128],[-37.1461,175.6806],[-37.1518,175.6542],[-37.1639,175.6288],[-37.1872,175.6044]],[[-37.1857,175.6025],[-37.1554,175.5926],[-37.1384,175.5853],[-37.1141,175.5674],[-37.097,175.5626],[-37.0549,175.5655],[-37.0439,175.5655],[-37.0166,175.5545],[-36.9844,175.5412],[-36.9661,175.5341],[-36.9471,175.5246],[-36.9331,175.5125],[-36.9179,175.4851],[-36.9028,175.4685],[-36.8875,175.4596],[-36.8746,175.4768],[-36.8656,175.4833],[-36.8651,175.5041],[-36.8447,175.5226],[-36.8214,175.5279],[-36.8019,175.5267],[-36.7843,175.541],[-36.7609,175.5362]],[[-37.1857,175.6025],[-37.211,175.5651],[-37.2195,175.5194],[-37.2367,175.4194],[-37.2524,175.3852],[-37.2864,175.3365]],[[-37.2699,175.254],[-37.2864,175.2788],[-37.2938,175.3195],[-37.2864,175.3365]],[[-37.2755,175.3521],[-37.2975,175.3811]],[[-37.3854,175.6706],[-37.3524,175.6747],[-37.3194,175.6747],[-37.2946,175.6706],[-37.2534,175.65],[-37.1993,175.623],[-37.1857,175.6025]],[[-37.2975,175.3811],[-37.2834,175.408],[-37.2822,175.452],[-37.2781,175.4891],[-37.2766,175.5336],[-37.2995,175.5536],[-37.3138,175.5708],[-37.318,175.6022],[-37.3466,175.6136],[-37.3594,175.655],[-37.3854,175.6706]],[[-37.2296,175.8931],[-37.245,175.873],[-37.2715,175.8958],[-37.2904,175.9386],[-37.3259,175.9348],[-37.3524,175.9329],[-37.366,175.9158],[-37.3788,175.892],[-37.3871,175.8692]],[[-37.3854,175.6706],[-37.4089,175.6971],[-37.4225,175.7325],[-37.4165,175.7878],[-37.3922,175.8552]],[[-37.6219,175.6014],[-37.6057,175.6225],[-37.5801,175.6628],[-37.5523,175.6993],[-37.5354,175.7103],[-37.5101,175.6978],[-37.4859,175.6728],[-37.4537,175.6536],[-37.4245,175.6486],[-37.3854,175.6706]],[[-37.2975,175.3811],[-37.3195,175.4009],[-37.3488,175.413],[-37.3716,175.423],[-37.3902,175.4416],[-37.3881,175.4558],[-37.433,175.4951],[-37.4687,175.5122],[-37.498,175.5237],[-37.5401,175.5294],[-37.5608,175.5444],[-37.5865,175.5686],[-37.6219,175.6014]],[[-37.3922,175.8552],[-37.4294,175.8749],[-37.448,175.8849],[-37.4622,175.912],[-37.4737,175.9248],[-37.4951,175.9363],[-37.5265,175.9305],[-37.5565,175.9234],[-37.5764,175.9277],[-37.5936,175.9263],[-37.6193,175.9448],[-37.6378,175.9805],[-37.6664,176.029],[-37.6821,176.0676],[-37.6999,176.1022],[-37.7029,176.1325],[-37.7049,176.1604],[-37.7153,176.182],[-37.7199,176.2015]],[[-37.7978,175.3159],[-37.79,175.3402],[-37.7779,175.3699],[-37.7757,175.4023],[-37.7528,175.4201],[-37.725,175.4416],[-37.6672,175.4808],[-37.665,175.5137],[-37.6508,175.5501],[-37.6328,175.5799],[-37.6219,175.6014]],[[-37.8035,175.2931],[-37.8043,175.2658],[-37.7811,175.2493]],[[-37.8039,176.4075],[-37.8106,176.4202],[-37.8163,176.4502],[-37.822,176.5116],[-37.8184,176.5491],[-37.8277,176.613],[-37.8632,176.6678],[-37.8877,176.7115],[-37.902,176.7557],[-37.9405,176.77],[-37.9493,176.7862]],[[-37.6219,175.6014],[-37.6542,175.6433],[-37.6565,175.6614],[-37.6786,175.6864],[-37.6986,175.715],[-37.7357,175.7364],[-37.7664,175.7535],[-37.8112,175.7732]],[[-37.9834,175.7449],[-37.9813,175.7303],[-37.985,175.7075],[-37.963,175.6813],[-37.947,175.6523],[-37.9422,175.6161],[-37.9289,175.5638],[-37.9007,175.532],[-37.8844,175.4809],[-37.8762,175.4355],[-37.8514,175.3819],[-37.8314,175.3566]],[[-37.8039,176.4075],[-37.825,176.4091],[-37.8797,176.381],[-37.9273,176.3782],[-37.9666,176.3651],[-38.0058,176.3679],[-38.0205,176.347],[-38.043,176.328],[-38.0665,176.3337],[-38.0824,176.3264]],[[-38.0337,176.7733],[-38.0258,176.7175],[-38.0449,176.6799],[-38.0572,176.6432],[-38.0682,176.6247],[-38.0677,176.6037],[-38.0706,176.5847],[-38.053,176.5623],[-38.0396,176.5305],[-38.0382,176.4919],[-38.0496,176.4862],[-38.0568,176.4738],[-38.0572,176.4448],[-38.0587,176.4291],[-38.0501,176.4115],[-38.0534,176.3953],[-38.0668,176.3577],[-38.0824,176.3264]],[[-37.9966,176.8873],[-37.999,176.9199],[-38.0219,176.9513],[-38.0547,176.9873],[-38.0576,177.0152],[-38.0783,177.0275],[-38.1061,177.0527],[-38.1195,177.0729],[-38.1236,177.0853],[-38.1236,177.1059],[-38.1147,177.1298],[-38.0824,177.1307],[-38.0533,177.1326],[-38.037,177.1595],[-38.0081,177.1912],[-38.0007,177.2186],[-38.0055,177.2579],[-38.0173,177.2701]],[[-38.0824,176.3264],[-38.1065,176.3223],[-38.1301,176.3008],[-38.1565,176.2637],[-38.1737,176.243]],[[-37.9934,175.8427],[-38.0005,175.9006],[-38.0148,175.942],[-38.0312,175.9777],[-38.0377,176.0283],[-38.0455,176.0676],[-38.0669,176.1076],[-38.0719,176.1433],[-38.0791,176.1818],[-38.0926,176.2168]],[[-37.878,175.3206],[-37.912,175.3131],[-37.9641,175.3152],[-38.0034,175.3288],[-38.0341,175.3388],[-38.0634,175.3438],[-38.1105,175.3466],[-38.1426,175.3124],[-38.1607,175.2829],[-38.1726,175.2567],[-38.1783,175.2345]],[[-38.1737,176.243],[-38.2126,176.2596],[-38.2347,176.3003],[-38.2725,176.3324],[-38.3092,176.3767]],[[-38.1737,176.243],[-38.2114,176.2195],[-38.2309,176.1779],[-38.2521,176.1723],[-38.2886,176.149],[-38.3051,176.1284],[-38.3175,176.0954],[-38.3442,176.0396],[-38.3525,176.0058]],[[-38.3525,176.0058],[-38.3286,176.0064],[-38.302,175.9673],[-38.2858,175.9178],[-38.2506,175.8855],[-38.1992,175.8645],[-38.1097,175.8217],[-38.0412,175.7903]],[[-38.3857,176.0016],[-38.3525,176.0058]],[[-38.4199,175.8161],[-38.4289,175.8381],[-38.4237,175.8607],[-38.4222,175.8915],[-38.4102,175.9276],[-38.4086,175.9684],[-38.3857,176.0016]],[[-38.3092,176.3767],[-38.3065,176.4007],[-38.3111,176.4246],[-38.3286,176.4474],[-38.3468,176.4535],[-38.3593,176.4681],[-38.3879,176.4927],[-38.4253,176.5259],[-38.4453,176.5527],[-38.4476,176.5834],[-38.4495,176.6563],[-38.4525,176.6805],[-38.4553,176.6951]],[[-38.461,175.2629],[-38.4663,175.2796],[-38.4776,175.2772],[-38.4937,175.2879],[-38.5121,175.3081],[-38.5234,175.342],[-38.5039,175.3842],[-38.4961,175.4289],[-38.5103,175.4878],[-38.5092,175.527],[-38.4871,175.5704],[-38.4711,175.6079],[-38.4372,175.6496],[-38.4128,175.6841],[-38.3819,175.7317],[-38.3926,175.7602],[-38.4193,175.7971],[-38.4199,175.8161]],[[-38.3092,176.3767],[-38.3503,176.3624],[-38.406,176.3267],[-38.4567,176.3132],[-38.481,176.2903],[-38.5031,176.296],[-38.5495,176.2511],[-38.568,176.2239],[-38.5845,176.1625],[-38.6189,176.0987]],[[-38.6189,176.0987],[-38.5904,176.0606],[-38.5545,176.0479],[-38.5257,176.0397],[-38.479,176.0521],[-38.4343,176.0587],[-38.4029,176.0454],[-38.401,176.0235],[-38.3857,176.0016]],[[-38.0173,177.2701],[-38.0246,177.275],[-38.0462,177.2854],[-38.0989,177.2874],[-38.1154,177.2874],[-38.1321,177.2748],[-38.1561,177.2726],[-38.1704,177.284],[-38.1979,177.2915],[-38.2144,177.2998],[-38.246,177.2998],[-38.2603,177.3111],[-38.2889,177.3468],[-38.2931,177.3682],[-38.3103,177.3868],[-38.3274,177.3996],[-38.3403,177.421],[-38.3574,177.4382],[-38.3774,177.4553],[-38.3817,177.4824],[-38.3588,177.5124],[-38.3788,177.5452],[-38.4045,177.5595],[-38.4302,177.5638],[-38.4459,177.6081],[-38.4573,177.6438],[-38.4745,177.6794]],[[-38.0173,177.2701],[-38.0198,177.2829],[-38.0123,177.3019],[-37.9948,177.3102],[-37.9894,177.343],[-37.9853,177.3917],[-37.9829,177.4376],[-37.9656,177.4673],[-37.946,177.5036],[-37.9246,177.5476],[-37.9009,177.5802],[-37.8895,177.5988],[-37.8681,177.6118],[-37.8639,177.6243],[-37.849,177.6077],[-37.833,177.6184],[-37.8068,177.6398],[-37.8026,177.6594]],[[-38.7091,176.1126],[-38.6713,176.1215],[-38.6561,176.1063],[-38.6389,176.102],[-38.6189,176.0987]],[[-38.6836,177.6454],[-38.7158,177.6079],[-38.7524,177.5942],[-38.7729,177.571],[-38.7883,177.5431],[-38.8097,177.5396]],[[-38.4193,175.7971],[-38.4342,175.7864],[-38.461,175.7763],[-38.4871,175.7804],[-38.5092,175.803],[-38.5466,175.8197],[-38.5591,175.7894],[-38.5805,175.7775],[-38.5907,175.756],[-38.6246,175.7275],[-38.6478,175.7204],[-38.6567,175.696],[-38.6954,175.6847],[-38.7209,175.6573],[-38.7388,175.6829],[-38.7536,175.6775],[-38.7644,175.6829],[-38.7774,175.6769],[-38.7923,175.6841],[-38.8131,175.6918],[-38.831,175.6972],[-38.8577,175.6811],[-38.8792,175.6843]],[[-38.4553,176.6951],[-38.4653,176.7162],[-38.4892,176.7304],[-38.526,176.7365],[-38.5481,176.7312],[-38.5628,176.7526],[-38.566,176.7726],[-38.5838,176.7826],[-38.586,176.8061],[-38.5988,176.8375],[-38.6149,176.8554],[-38.6453,176.8576],[-38.6557,176.8708],[-38.6598,176.8914],[-38.6441,176.9218],[-38.6209,176.9442],[-38.6163,176.9628],[-38.6309,176.9946],[-38.6722,177.0152],[-38.6969,177.0275],[-38.7134,177.0482],[-38.7217,177.0647],[-38.7328,177.0823],[-38.7332,177.0913],[-38.747,177.1022],[-38.7423,177.1141],[-38.7456,177.1275],[-38.7456,177.1436],[-38.7451,177.1555],[-38.7532,177.1598]],[[-38.8097,177.5396],[-38.8212,177.5249],[-38.8288,177.5249],[-38.8445,177.5358],[-38.8564,177.5258],[-38.8619,177.5019],[-38.8773,177.493],[-38.8906,177.4939],[-38.9011,177.4825]],[[-38.8943,175.3298],[-38.8926,175.3537],[-38.8923,175.394],[-38.8958,175.4249],[-38.897,175.4564],[-38.8922,175.4722],[-38.8881,175.5052],[-38.8667,175.5421],[-38.8881,175.5831],[-38.8792,175.6843]],[[-38.7102,175.2516],[-38.7334,175.2581],[-38.7584,175.2433]],[[-38.9011,177.4825],[-38.8983,177.4616],[-38.9111,177.444],[-38.9306,177.4316],[-38.9497,177.4326],[-38.971,177.4199]],[[-38.8825,177.2379],[-38.8833,177.2558],[-38.9011,177.2814],[-38.9231,177.2695],[-38.9422,177.2933],[-38.9386,177.3207],[-38.9439,177.3439],[-38.9547,177.3593],[-38.9636,177.3932],[-38.971,177.4199]],[[-38.9939,175.8112],[-38.9806,175.8246],[-38.9568,175.8436],[-38.9283,175.8855],[-38.9083,175.9331],[-38.8902,175.9673],[-38.8825,175.9964],[-38.8568,176.0263],[-38.8559,176.054],[-38.8083,176.0787],[-38.7855,176.0835],[-38.7629,176.0831],[-38.7312,176.0854]],[[-38.8792,175.6843],[-38.8869,175.7045],[-38.9059,175.7152],[-38.9155,175.739],[-38.9571,175.7396],[-38.9619,175.7634],[-38.9939,175.8112]],[[-38.971,177.4199],[-38.9999,177.4093],[-39.0284,177.4153]],[[-39.0655,177.6295],[-39.057,177.5738],[-39.0398,177.511],[-39.027,177.4467],[-39.0284,177.4153]],[[-39.0882,175.8055],[-39.0472,175.8129],[-39.0349,175.8132],[-38.9939,175.8112]],[[-38.8945,175.3298],[-38.9024,175.3392],[-38.9285,175.3398],[-38.9387,175.3452],[-38.9672,175.3797],[-39.0511,175.3821],[-39.0707,175.3779],[-39.1052,175.3779],[-39.1338,175.3975],[-39.1793,175.4004]],[[-39.0475,175.6087],[-39.0576,175.5814],[-39.0743,175.5605],[-39.1016,175.5397],[-39.1296,175.5225],[-39.1611,175.4886]],[[-39.0284,177.4153],[-39.0434,177.3946],[-39.0475,177.374],[-39.0317,177.3456],[-39.0437,177.3171],[-39.064,177.2998],[-39.1026,177.2854],[-39.1169,177.2583],[-39.1041,177.2269],[-39.0967,177.1764],[-39.0727,177.1041],[-39.0598,177.0584],[-39.0698,177.0356],[-39.0893,177.0182],[-39.097,177.0028],[-39.1176,176.9946],[-39.1469,176.997],[-39.1669,176.9613],[-39.1795,176.8956],[-39.1954,176.8814],[-39.2183,176.8757],[-39.2454,176.8799],[-39.274,176.8871],[-39.2968,176.8899],[-39.3239,176.9056]],[[-38.7091,176.1126],[-38.713,176.144],[-38.7172,176.1604],[-38.7315,176.1832],[-38.7608,176.2118],[-38.8065,176.2553],[-38.8364,176.271],[-38.8619,176.3099],[-38.8685,176.3533],[-38.8836,176.3945],[-38.9028,176.4206],[-38.9107,176.4552],[-38.9271,176.4845],[-38.9407,176.4945],[-38.9499,176.5173],[-38.9856,176.5373],[-39.0128,176.5559],[-39.0292,176.5673],[-39.0627,176.5901],[-39.1098,176.5687],[-39.1141,176.5851],[-39.1263,176.6058],[-39.1512,176.6037],[-39.1705,176.6222],[-39.1919,176.644],[-39.1984,176.6622],[-39.2155,176.6893],[-39.2512,176.6851],[-39.2897,176.7065],[-39.3076,176.7215]],[[-39.1793,175.4004],[-39.2093,175.4017],[-39.2307,175.3928],[-39.2539,175.3886],[-39.2652,175.3916],[-39.2872,175.3845],[-39.3069,175.3904]],[[-39.2861,175.7418],[-39.2205,175.7437],[-39.1891,175.7627],[-39.15,175.7684],[-39.1129,175.8017],[-39.0882,175.8055]],[[-39.0882,175.8055],[-39.0834,175.7623],[-39.0821,175.7139],[-39.0683,175.6837],[-39.0636,175.6385],[-39.0475,175.6087]],[[-38.7532,177.1598],[-38.7599,177.1566],[-38.7623,177.1451],[-38.7647,177.1384],[-38.7708,177.1341],[-38.7804,177.1346],[-38.7899,177.1327],[-38.7998,177.1249],[-38.8094,177.127],[-38.8189,177.1308],[-38.818,177.1422],[-38.8322,177.1632],[-38.8503,177.1641],[-38.8608,177.1836],[-38.8636,177.1969],[-38.8825,177.2379]],[[-37.9966,176.8873],[-37.9773,176.916],[-37.9469,176.9359],[-37.9558,176.9712]],[[-38.0926,176.2168],[-38.0646,176.2037],[-38.0467,176.215],[-38.0384,176.2209],[-38.0087,176.2114],[-37.9825,176.1816],[-37.9575,176.1698],[-37.9486,176.1531],[-37.9111,176.1543],[-37.873,176.1436],[-37.8474,176.1204],[-37.8207,176.1281],[-37.779,176.1174],[-37.7648,176.1162],[-37.7618,176.1031],[-37.7344,176.1091]],[[-37.7344,176.1091],[-37.7422,176.0906],[-37.7665,176.0627],[-37.8112,176.0306],[-37.8236,175.999],[-37.8403,175.9699],[-37.8659,175.9401],[-37.8796,175.9163],[-37.8802,175.8925]],[[-37.8112,175.7732],[-37.8231,175.8051],[-37.8414,175.8297],[-37.8534,175.8444],[-37.8516,175.8628],[-37.8712,175.8806]],[[-37.8802,175.8925],[-37.8891,175.8812],[-37.9004,175.8682],[-37.9063,175.8473],[-37.9379,175.8301],[-37.9688,175.8366],[-37.9765,175.8348],[-37.9934,175.8427]],[[-38.0005,175.8213],[-38.0165,175.811],[-38.0412,175.7903]],[[-37.8314,175.3566],[-37.8547,175.3428],[-37.8701,175.3363],[-37.878,175.3206]],[[-37.9493,176.7862],[-37.9895,176.7636],[-38.002,176.7633],[-38.0152,176.7536],[-38.0337,176.7733]],[[-39.1611,175.4886],[-39.1853,175.5164],[-39.1906,175.5289],[-39.2102,175.5414]],[[-38.0926,176.2168],[-38.134,176.2339],[-38.1737,176.243]],[[-37.9966,176.8873],[-38.0001,176.8736],[-38.0035,176.865],[-38.0192,176.855],[-38.0244,176.8326],[-38.0377,176.8141],[-38.0349,176.7813],[-38.0337,176.7733]],[[-37.9493,176.7862],[-37.9745,176.8325],[-37.9966,176.8873]],[[-38.7312,176.0854],[-38.7091,176.1126]],[[-39.1611,175.4886],[-39.1801,175.4549],[-39.1853,175.4409],[-39.1793,175.4004]],[[-38.8815,175.2732],[-38.8815,175.3012],[-38.8905,175.325],[-38.8945,175.3298]],[[-37.8035,175.2931],[-37.8542,175.3095],[-37.8671,175.3231],[-37.878,175.3206]],[[-37.7978,175.3159],[-37.8035,175.2931]],[[-37.8314,175.3566],[-37.826,175.3499],[-37.7978,175.3159]],[[-37.8112,175.7732],[-37.8592,175.7578],[-37.8749,175.7685],[-37.8881,175.7725]],[[-37.8881,175.7725],[-37.8963,175.7749],[-37.9406,175.7556],[-37.9648,175.7549],[-37.9855,175.7485]],[[-37.9855,175.7485],[-37.9834,175.7449]],[[-37.9927,175.7608],[-37.9855,175.7485]],[[-37.9927,175.7608],[-37.9898,175.7764],[-37.992,175.7871],[-38.0005,175.8213]],[[-38.0005,175.8213],[-37.9934,175.8427]],[[-38.0412,175.7903],[-38.0136,175.7656],[-37.9927,175.7608]],[[-37.8712,175.8806],[-37.8671,175.8592],[-37.8772,175.8235],[-37.8819,175.8045],[-37.8897,175.7884],[-37.8881,175.7725],[-37.8808,175.7492],[-37.8873,175.7188],[-37.9111,175.6903],[-37.947,175.6523]],[[-37.8802,175.8925],[-37.8712,175.8806]],[[-37.7199,176.2015],[-37.7308,176.1888],[-37.7362,176.1525],[-37.7344,176.1091]],[[-37.7199,176.2015],[-37.675,176.2446],[-37.6992,176.2632],[-37.7264,176.2932],[-37.7463,176.3046],[-37.7731,176.3146],[-37.7906,176.3546],[-37.8039,176.4075]],[[-37.3922,175.8552],[-37.3871,175.8692]]],"nodes":[[-36.7609,175.5362],[-36.7524,175.5532],[-36.7505,175.5775],[-36.7535,175.6212],[-36.7667,175.6255],[-36.7703,175.6431],[-36.7577,175.664],[-36.7414,175.6883],[-36.7448,175.7006],[-36.7368,175.7291],[-36.7276,175.7443],[-36.7547,175.7476],[-36.7992,175.7329],[-36.8194,175.7177],[-36.8387,175.703],[-36.8506,175.6875],[-36.8654,175.6875],[-36.8772,175.692],[-36.8909,175.7115],[-36.9,175.7257],[-36.9004,175.7519],[-36.897,175.7828],[-36.9122,175.8218],[-36.9468,175.8374],[-37.0159,175.8807],[-37.0553,175.8579],[-37.0754,175.8351],[-37.0872,175.8279],[-37.0982,175.856],[-37.1217,175.8731],[-37.1372,175.8736],[-37.1827,175.885],[-37.2296,175.8931],[-37.1029,175.8011],[-37.1267,175.7697],[-37.1489,175.749],[-37.156,175.7128],[-37.1461,175.6806],[-37.1518,175.6542],[-37.1639,175.6288],[-37.1872,175.6044],[-37.1554,175.5926],[-37.1384,175.5853],[-37.1141,175.5674],[-37.097,175.5626],[-37.0549,175.5655],[-37.0439,175.5655],[-37.0166,175.5545],[-36.9844,175.5412],[-36.9661,175.5341],[-36.9471,175.5246],[-36.9331,175.5125],[-36.9179,175.4851],[-36.9028,175.4685],[-36.8875,175.4596],[-36.8746,175.4768],[-36.8656,175.4833],[-36.8651,175.5041],[-36.8447,175.5226],[-36.8214,175.5279],[-36.8019,175.5267],[-36.7843,175.541],[-37.211,175.5651],[-37.2195,175.5194],[-37.2367,175.4194],[-37.2524,175.3852],[-37.2864,175.3365],[-37.2699,175.254],[-37.2864,175.2788],[-37.2938,175.3195],[-37.2755,175.3521],[-37.2975,175.3811],[-37.3854,175.6706],[-37.3524,175.6747],[-37.3194,175.6747],[-37.2946,175.6706],[-37.2534,175.65],[-37.1993,175.623],[-37.2834,175.408],[-37.2822,175.452],[-37.2781,175.4891],[-37.2766,175.5336],[-37.2995,175.5536],[-37.3138,175.5708],[-37.318,175.6022],[-37.3466,175.6136],[-37.3594,175.655],[-37.245,175.873],[-37.2715,175.8958],[-37.2904,175.9386],[-37.3259,175.9348],[-37.3524,175.9329],[-37.366,175.9158],[-37.3788,175.892],[-37.3871,175.8692],[-37.4089,175.6971],[-37.4225,175.7325],[-37.4165,175.7878],[-37.3922,175.8552],[-37.6219,175.6014],[-37.6057,175.6225],[-37.5801,175.6628],[-37.5523,175.6993],[-37.5354,175.7103],[-37.5101,175.6978],[-37.4859,175.6728],[-37.4537,175.6536],[-37.4245,175.6486],[-37.3195,175.4009],[-37.3488,175.413],[-37.3716,175.423],[-37.3902,175.4416],[-37.3881,175.4558],[-37.433,175.4951],[-37.4687,175.5122],[-37.498,175.5237],[-37.5401,175.5294],[-37.5608,175.5444],[-37.5865,175.5686],[-37.4294,175.8749],[-37.448,175.8849],[-37.4622,175.912],[-37.4737,175.9248],[-37.4951,175.9363],[-37.5265,175.9305],[-37.5565,175.9234],[-37.5764,175.9277],[-37.5936,175.9263],[-37.6193,175.9448],[-37.6378,175.9805],[-37.6664,176.029],[-37.6821,176.0676],[-37.6999,176.1022],[-37.7029,176.1325],[-37.7049,176.1604],[-37.7153,176.182],[-37.7199,176.2015],[-37.7978,175.3159],[-37.79,175.3402],[-37.7779,175.3699],[-37.7757,175.4023],[-37.7528,175.4201],[-37.725,175.4416],[-37.6672,175.4808],[-37.665,175.5137],[-37.6508,175.5501],[-37.6328,175.5799],[-37.8035,175.2931],[-37.8043,175.2658],[-37.7811,175.2493],[-37.8039,176.4075],[-37.8106,176.4202],[-37.8163,176.4502],[-37.822,176.5116],[-37.8184,176.5491],[-37.8277,176.613],[-37.8632,176.6678],[-37.8877,176.7115],[-37.902,176.7557],[-37.9405,176.77],[-37.9493,176.7862],[-37.6542,175.6433],[-37.6565,175.6614],[-37.6786,175.6864],[-37.6986,175.715],[-37.7357,175.7364],[-37.7664,175.7535],[-37.8112,175.7732],[-37.9834,175.7449],[-37.9813,175.7303],[-37.985,175.7075],[-37.963,175.6813],[-37.947,175.6523],[-37.9422,175.6161],[-37.9289,175.5638],[-37.9007,175.532],[-37.8844,175.4809],[-37.8762,175.4355],[-37.8514,175.3819],[-37.8314,175.3566],[-37.825,176.4091],[-37.8797,176.381],[-37.9273,176.3782],[-37.9666,176.3651],[-38.0058,176.3679],[-38.0205,176.347],[-38.043,176.328],[-38.0665,176.3337],[-38.0824,176.3264],[-38.0337,176.7733],[-38.0258,176.7175],[-38.0449,176.6799],[-38.0572,176.6432],[-38.0682,176.6247],[-38.0677,176.6037],[-38.0706,176.5847],[-38.053,176.5623],[-38.0396,176.5305],[-38.0382,176.4919],[-38.0496,176.4862],[-38.0568,176.4738],[-38.0572,176.4448],[-38.0587,176.4291],[-38.0501,176.4115],[-38.0534,176.3953],[-38.0668,176.3577],[-37.9966,176.8873],[-37.999,176.9199],[-38.0219,176.9513],[-38.0547,176.9873],[-38.0576,177.0152],[-38.0783,177.0275],[-38.1061,177.0527],[-38.1195,177.0729],[-38.1236,177.0853],[-38.1236,177.1059],[-38.1147,177.1298],[-38.0824,177.1307],[-38.0533,177.1326],[-38.037,177.1595],[-38.0081,177.1912],[-38.0007,177.2186],[-38.0055,177.2579],[-38.0173,177.2701],[-38.1065,176.3223],[-38.1301,176.3008],[-38.1565,176.2637],[-38.1737,176.243],[-37.9934,175.8427],[-38.0005,175.9006],[-38.0148,175.942],[-38.0312,175.9777],[-38.0377,176.0283],[-38.0455,176.0676],[-38.0669,176.1076],[-38.0719,176.1433],[-38.0791,176.1818],[-38.0926,176.2168],[-37.878,175.3206],[-37.912,175.3131],[-37.9641,175.3152],[-38.0034,175.3288],[-38.0341,175.3388],[-38.0634,175.3438],[-38.1105,175.3466],[-38.1426,175.3124],[-38.1607,175.2829],[-38.1726,175.2567],[-38.1783,175.2345],[-38.2126,176.2596],[-38.2347,176.3003],[-38.2725,176.3324],[-38.3092,176.3767],[-38.2114,176.2195],[-38.2309,176.1779],[-38.2521,176.1723],[-38.2886,176.149],[-38.3051,176.1284],[-38.3175,176.0954],[-38.3442,176.0396],[-38.3525,176.0058],[-38.3286,176.0064],[-38.302,175.9673],[-38.2858,175.9178],[-38.2506,175.8855],[-38.1992,175.8645],[-38.1097,175.8217],[-38.0412,175.7903],[-38.3857,176.0016],[-38.4199,175.8161],[-38.4289,175.8381],[-38.4237,175.8607],[-38.4222,175.8915],[-38.4102,175.9276],[-38.4086,175.9684],[-38.3065,176.4007],[-38.3111,176.4246],[-38.3286,176.4474],[-38.3468,176.4535],[-38.3593,176.4681],[-38.3879,176.4927],[-38.4253,176.5259],[-38.4453,176.5527],[-38.4476,176.5834],[-38.4495,176.6563],[-38.4525,176.6805],[-38.4553,176.6951],[-38.461,175.2629],[-38.4663,175.2796],[-38.4776,175.2772],[-38.4937,175.2879],[-38.5121,175.3081],[-38.5234,175.342],[-38.5039,175.3842],[-38.4961,175.4289],[-38.5103,175.4878],[-38.5092,175.527],[-38.4871,175.5704],[-38.4711,175.6079],[-38.4372,175.6496],[-38.4128,175.6841],[-38.3819,175.7317],[-38.3926,175.7602],[-38.4193,175.7971],[-38.3503,176.3624],[-38.406,176.3267],[-38.4567,176.3132],[-38.481,176.2903],[-38.5031,176.296],[-38.5495,176.2511],[-38.568,176.2239],[-38.5845,176.1625],[-38.6189,176.0987],[-38.5904,176.0606],[-38.5545,176.0479],[-38.5257,176.0397],[-38.479,176.0521],[-38.4343,176.0587],[-38.4029,176.0454],[-38.401,176.0235],[-38.0246,177.275],[-38.0462,177.2854],[-38.0989,177.2874],[-38.1154,177.2874],[-38.1321,177.2748],[-38.1561,177.2726],[-38.1704,177.284],[-38.1979,177.2915],[-38.2144,177.2998],[-38.246,177.2998],[-38.2603,177.3111],[-38.2889,177.3468],[-38.2931,177.3682],[-38.3103,177.3868],[-38.3274,177.3996],[-38.3403,177.421],[-38.3574,177.4382],[-38.3774,177.4553],[-38.3817,177.4824],[-38.3588,177.5124],[-38.3788,177.5452],[-38.4045,177.5595],[-38.4302,177.5638],[-38.4459,177.6081],[-38.4573,177.6438],[-38.4745,177.6794],[-38.0198,177.2829],[-38.0123,177.3019],[-37.9948,177.3102],[-37.9894,177.343],[-37.9853,177.3917],[-37.9829,177.4376],[-37.9656,177.4673],[-37.946,177.5036],[-37.9246,177.5476],[-37.9009,177.5802],[-37.8895,177.5988],[-37.8681,177.6118],[-37.8639,177.6243],[-37.849,177.6077],[-37.833,177.6184],[-37.8068,177.6398],[-37.8026,177.6594],[-38.7091,176.1126],[-38.6713,176.1215],[-38.6561,176.1063],[-38.6389,176.102],[-38.6836,177.6454],[-38.7158,177.6079],[-38.7524,177.5942],[-38.7729,177.571],[-38.7883,177.5431],[-38.8097,177.5396],[-38.4342,175.7864],[-38.461,175.7763],[-38.4871,175.7804],[-38.5092,175.803],[-38.5466,175.8197],[-38.5591,175.7894],[-38.5805,175.7775],[-38.5907,175.756],[-38.6246,175.7275],[-38.6478,175.7204],[-38.6567,175.696],[-38.6954,175.6847],[-38.7209,175.6573],[-38.7388,175.6829],[-38.7536,175.6775],[-38.7644,175.6829],[-38.7774,175.6769],[-38.7923,175.6841],[-38.8131,175.6918],[-38.831,175.6972],[-38.8577,175.6811],[-38.8792,175.6843],[-38.4653,176.7162],[-38.4892,176.7304],[-38.526,176.7365],[-38.5481,176.7312],[-38.5628,176.7526],[-38.566,176.7726],[-38.5838,176.7826],[-38.586,176.8061],[-38.5988,176.8375],[-38.6149,176.8554],[-38.6453,176.8576],[-38.6557,176.8708],[-38.6598,176.8914],[-38.6441,176.9218],[-38.6209,176.9442],[-38.6163,176.9628],[-38.6309,176.9946],[-38.6722,177.0152],[-38.6969,177.0275],[-38.7134,177.0482],[-38.7217,177.0647],[-38.7328,177.0823],[-38.7332,177.0913],[-38.747,177.1022],[-38.7423,177.1141],[-38.7456,177.1275],[-38.7456,177.1436],[-38.7451,177.1555],[-38.7532,177.1598],[-38.8212,177.5249],[-38.8288,177.5249],[-38.8445,177.5358],[-38.8564,177.5258],[-38.8619,177.5019],[-38.8773,177.493],[-38.8906,177.4939],[-38.9011,177.4825],[-38.8943,175.3298],[-38.8926,175.3537],[-38.8923,175.394],[-38.8958,175.4249],[-38.897,175.4564],[-38.8922,175.4722],[-38.8881,175.5052],[-38.8667,175.5421],[-38.8881,175.5831],[-38.7102,175.2516],[-38.7334,175.2581],[-38.7584,175.2433],[-38.8983,177.4616],[-38.9111,177.444],[-38.9306,177.4316],[-38.9497,177.4326],[-38.971,177.4199],[-38.8825,177.2379],[-38.8833,177.2558],[-38.9011,177.2814],[-38.9231,177.2695],[-38.9422,177.2933],[-38.9386,177.3207],[-38.9439,177.3439],[-38.9547,177.3593],[-38.9636,177.3932],[-38.9939,175.8112],[-38.9806,175.8246],[-38.9568,175.8436],[-38.9283,175.8855],[-38.9083,175.9331],[-38.8902,175.9673],[-38.8825,175.9964],[-38.8568,176.0263],[-38.8559,176.054],[-38.8083,176.0787],[-38.7855,176.0835],[-38.7629,176.0831],[-38.7312,176.0854],[-38.8869,175.7045],[-38.9059,175.7152],[-38.9155,175.739],[-38.9571,175.7396],[-38.9619,175.7634],[-38.9999,177.4093],[-39.0284,177.4153],[-39.0655,177.6295],[-39.057,177.5738],[-39.0398,177.511],[-39.027,177.4467],[-39.0882,175.8055],[-39.0472,175.8129],[-39.0349,175.8132],[-38.9024,175.3392],[-38.9285,175.3398],[-38.9387,175.3452],[-38.9672,175.3797],[-39.0511,175.3821],[-39.0707,175.3779],[-39.1052,175.3779],[-39.1338,175.3975],[-39.1793,175.4004],[-39.0475,175.6087],[-39.0576,175.5814],[-39.0743,175.5605],[-39.1016,175.5397],[-39.1296,175.5225],[-39.1611,175.4886],[-39.0434,177.3946],[-39.0475,177.374],[-39.0317,177.3456],[-39.0437,177.3171],[-39.064,177.2998],[-39.1026,177.2854],[-39.1169,177.2583],[-39.1041,177.2269],[-39.0967,177.1764],[-39.0727,177.1041],[-39.0598,177.0584],[-39.0698,177.0356],[-39.0893,177.0182],[-39.097,177.0028],[-39.1176,176.9946],[-39.1469,176.997],[-39.1669,176.9613],[-39.1795,176.8956],[-39.1954,176.8814],[-39.2183,176.8757],[-39.2454,176.8799],[-39.274,176.8871],[-39.2968,176.8899],[-39.3239,176.9056],[-38.713,176.144],[-38.7172,176.1604],[-38.7315,176.1832],[-38.7608,176.2118],[-38.8065,176.2553],[-38.8364,176.271],[-38.8619,176.3099],[-38.8685,176.3533],[-38.8836,176.3945],[-38.9028,176.4206],[-38.9107,176.4552],[-38.9271,176.4845],[-38.9407,176.4945],[-38.9499,176.5173],[-38.9856,176.5373],[-39.0128,176.5559],[-39.0292,176.5673],[-39.0627,176.5901],[-39.1098,176.5687],[-39.1141,176.5851],[-39.1263,176.6058],[-39.1512,176.6037],[-39.1705,176.6222],[-39.1919,176.644],[-39.1984,176.6622],[-39.2155,176.6893],[-39.2512,176.6851],[-39.2897,176.7065],[-39.3076,176.7215],[-39.2093,175.4017],[-39.2307,175.3928],[-39.2539,175.3886],[-39.2652,175.3916],[-39.2872,175.3845],[-39.3069,175.3904],[-39.2861,175.7418],[-39.2205,175.7437],[-39.1891,175.7627],[-39.15,175.7684],[-39.1129,175.8017],[-39.0834,175.7623],[-39.0821,175.7139],[-39.0683,175.6837],[-39.0636,175.6385],[-38.7599,177.1566],[-38.7623,177.1451],[-38.7647,177.1384],[-38.7708,177.1341],[-38.7804,177.1346],[-38.7899,177.1327],[-38.7998,177.1249],[-38.8094,177.127],[-38.8189,177.1308],[-38.818,177.1422],[-38.8322,177.1632],[-38.8503,177.1641],[-38.8608,177.1836],[-38.8636,177.1969],[-37.9773,176.916],[-37.9469,176.9359],[-37.9558,176.9712],[-38.0646,176.2037],[-38.0467,176.215],[-38.0384,176.2209],[-38.0087,176.2114],[-37.9825,176.1816],[-37.9575,176.1698],[-37.9486,176.1531],[-37.9111,176.1543],[-37.873,176.1436],[-37.8474,176.1204],[-37.8207,176.1281],[-37.779,176.1174],[-37.7648,176.1162],[-37.7618,176.1031],[-37.7344,176.1091],[-37.7422,176.0906],[-37.7665,176.0627],[-37.8112,176.0306],[-37.8236,175.999],[-37.8403,175.9699],[-37.8659,175.9401],[-37.8796,175.9163],[-37.8802,175.8925],[-37.8231,175.8051],[-37.8414,175.8297],[-37.8534,175.8444],[-37.8516,175.8628],[-37.8712,175.8806],[-37.8891,175.8812],[-37.9004,175.8682],[-37.9063,175.8473],[-37.9379,175.8301],[-37.9688,175.8366],[-37.9765,175.8348],[-38.0005,175.8213],[-38.0165,175.811],[-37.8547,175.3428],[-37.8701,175.3363],[-37.9895,176.7636],[-38.002,176.7633],[-38.0152,176.7536],[-39.1853,175.5164],[-39.1906,175.5289],[-39.2102,175.5414],[-38.134,176.2339],[-38.0001,176.8736],[-38.0035,176.865],[-38.0192,176.855],[-38.0244,176.8326],[-38.0377,176.8141],[-38.0349,176.7813],[-37.9745,176.8325],[-39.1801,175.4549],[-39.1853,175.4409],[-38.8815,175.2732],[-38.8815,175.3012],[-38.8905,175.325],[-37.8542,175.3095],[-37.8671,175.3231],[-37.826,175.3499],[-37.8592,175.7578],[-37.8749,175.7685],[-37.8881,175.7725],[-37.8963,175.7749],[-37.9406,175.7556],[-37.9648,175.7549],[-37.9927,175.7608],[-37.9898,175.7764],[-37.992,175.7871],[-38.0136,175.7656],[-37.8671,175.8592],[-37.8772,175.8235],[-37.8819,175.8045],[-37.8897,175.7884],[-37.8808,175.7492],[-37.8873,175.7188],[-37.9111,175.6903],[-37.7308,176.1888],[-37.7362,176.1525],[-37.675,176.2446],[-37.6992,176.2632],[-37.7264,176.2932],[-37.7463,176.3046],[-37.7731,176.3146],[-37.7906,176.3546]],"edges":[[0,1],[0,61],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11],[11,12],[12,13],[13,14],[14,15],[15,16],[16,17],[17,18],[18,19],[19,20],[20,21],[21,22],[22,23],[23,24],[24,25],[25,26],[26,27],[27,28],[27,33],[28,29],[29,30],[30,31],[31,32],[32,87],[33,34],[34,35],[35,36],[36,37],[37,38],[38,39],[39,40],[40,41],[40,62],[40,77],[41,42],[42,43],[43,44],[44,45],[45,46],[46,47],[47,48],[48,49],[49,50],[50,51],[51,52],[52,53],[53,54],[54,55],[55,56],[56,57],[57,58],[58,59],[59,60],[60,61],[62,63],[63,64],[64,65],[65,66],[66,69],[67,68],[68,69],[70,71],[71,78],[71,108],[72,73],[72,86],[72,95],[72,107],[73,74],[74,75],[75,76],[76,77],[78,79],[79,80],[80,81],[81,82],[82,83],[83,84],[84,85],[85,86],[87,88],[88,89],[89,90],[90,91],[91,92],[92,93],[93,94],[94,98],[95,96],[96,97],[97,98],[98,119],[99,100],[99,118],[99,146],[99,161],[100,101],[101,102],[102,103],[103,104],[104,105],[105,106],[106,107],[108,109],[109,110],[110,111],[111,112],[112,113],[113,114],[114,115],[115,116],[116,117],[117,118],[119,120],[120,121],[121,122],[122,123],[123,124],[124,125],[125,126],[126,127],[127,128],[128,129],[129,130],[130,131],[131,132],[132,133],[133,134],[134,135],[135,136],[136,662],[136,664],[137,138],[137,147],[137,644],[138,139],[139,140],[140,141],[141,142],[142,143],[143,144],[144,145],[145,146],[147,148],[147,642],[148,149],[150,151],[150,180],[150,669],[151,152],[152,153],[153,154],[154,155],[155,156],[156,157],[157,158],[158,159],[159,160],[160,623],[160,636],[161,162],[162,163],[163,164],[164,165],[165,166],[166,167],[167,608],[167,645],[168,169],[168,650],[168,651],[169,170],[170,171],[171,172],[172,173],[172,661],[173,174],[174,175],[175,176],[176,177],[177,178],[178,179],[179,621],[179,644],[180,181],[181,182],[182,183],[183,184],[184,185],[185,186],[186,187],[187,188],[188,205],[188,224],[189,190],[189,625],[189,635],[190,191],[191,192],[192,193],[193,194],[194,195],[195,196],[196,197],[197,198],[198,199],[199,200],[200,201],[201,202],[202,203],[203,204],[204,205],[206,207],[206,582],[206,630],[206,636],[207,208],[208,209],[209,210],[210,211],[211,212],[212,213],[213,214],[214,215],[215,216],[216,217],[217,218],[218,219],[219,220],[220,221],[221,222],[222,223],[223,320],[223,346],[224,225],[225,226],[226,227],[227,249],[227,253],[227,629],[228,229],[228,618],[228,619],[229,230],[230,231],[231,232],[232,233],[233,234],[234,235],[235,236],[236,237],[237,585],[237,629],[238,239],[238,622],[238,643],[239,240],[240,241],[241,242],[242,243],[243,244],[244,245],[245,246],[246,247],[247,248],[249,250],[250,251],[251,252],[252,275],[252,304],[253,254],[254,255],[255,256],[256,257],[257,258],[258,259],[259,260],[260,261],[260,268],[261,262],[262,263],[263,264],[264,265],[265,266],[266,267],[267,620],[267,654],[268,274],[268,319],[269,270],[269,303],[270,271],[271,272],[272,273],[273,274],[275,276],[276,277],[277,278],[278,279],[279,280],[280,281],[281,282],[282,283],[283,284],[284,285],[285,286],[286,395],[287,288],[288,289],[289,290],[290,291],[291,292],[292,293],[293,294],[294,295],[295,296],[296,297],[297,298],[298,299],[299,300],[300,301],[301,302],[302,303],[303,373],[304,305],[305,306],[306,307],[307,308],[308,309],[309,310],[310,311],[311,312],[312,313],[312,366],[313,314],[314,315],[315,316],[316,317],[317,318],[318,319],[320,321],[321,322],[322,323],[323,324],[324,325],[325,326],[326,327],[327,328],[328,329],[329,330],[330,331],[331,332],[332,333],[333,334],[334,335],[335,336],[336,337],[337,338],[338,339],[339,340],[340,341],[341,342],[342,343],[343,344],[344,345],[346,347],[347,348],[348,349],[349,350],[350,351],[351,352],[352,353],[353,354],[354,355],[355,356],[356,357],[357,358],[358,359],[359,360],[360,361],[361,362],[363,364],[363,524],[363,470],[364,365],[365,366],[367,368],[368,369],[369,370],[370,371],[371,372],[372,424],[373,374],[374,375],[375,376],[376,377],[377,378],[378,379],[379,380],[380,381],[381,382],[382,383],[383,384],[384,385],[385,386],[386,387],[387,388],[388,389],[389,390],[390,391],[391,392],[392,393],[393,394],[394,440],[394,471],[395,396],[396,397],[397,398],[398,399],[399,400],[400,401],[401,402],[402,403],[403,404],[404,405],[405,406],[406,407],[407,408],[408,409],[409,410],[410,411],[411,412],[412,413],[413,414],[414,415],[415,416],[416,417],[417,418],[418,419],[419,420],[420,421],[421,422],[422,423],[423,568],[424,425],[425,426],[426,427],[427,428],[428,429],[429,430],[430,431],[431,444],[432,433],[432,485],[432,641],[433,434],[434,435],[435,436],[436,437],[437,438],[438,439],[439,440],[441,442],[442,443],[444,445],[445,446],[446,447],[447,448],[448,457],[448,476],[449,450],[449,581],[450,451],[451,452],[452,453],[453,454],[454,455],[455,456],[456,457],[458,459],[458,475],[458,484],[459,460],[460,461],[461,462],[462,463],[463,464],[464,465],[465,466],[466,467],[467,468],[468,469],[469,470],[471,472],[472,473],[473,474],[474,475],[476,477],[477,481],[477,500],[478,479],[479,480],[480,481],[482,483],[482,563],[482,564],[483,484],[485,486],[486,487],[487,488],[488,489],[489,490],[490,491],[491,492],[492,493],[493,553],[493,638],[494,495],[494,567],[495,496],[496,497],[497,498],[498,499],[499,626],[499,637],[500,501],[501,502],[502,503],[503,504],[504,505],[505,506],[506,507],[507,508],[508,509],[509,510],[510,511],[511,512],[512,513],[513,514],[514,515],[515,516],[516,517],[517,518],[518,519],[519,520],[520,521],[521,522],[522,523],[524,525],[525,526],[526,527],[527,528],[528,529],[529,530],[530,531],[531,532],[532,533],[533,534],[534,535],[535,536],[536,537],[537,538],[538,539],[539,540],[540,541],[541,542],[542,543],[543,544],[544,545],[545,546],[546,547],[547,548],[548,549],[549,550],[550,551],[551,552],[553,554],[554,555],[555,556],[556,557],[557,558],[559,560],[560,561],[561,562],[562,563],[564,565],[565,566],[566,567],[568,569],[569,570],[570,571],[571,572],[572,573],[573,574],[574,575],[575,576],[576,577],[577,578],[578,579],[579,580],[580,581],[582,583],[583,584],[585,586],[586,587],[587,588],[588,589],[589,590],[590,591],[591,592],[592,593],[593,594],[594,595],[595,596],[596,597],[597,598],[598,599],[599,600],[599,663],[600,601],[601,602],[602,603],[603,604],[604,605],[605,606],[606,607],[607,613],[607,612],[608,609],[609,610],[610,611],[611,612],[612,655],[613,614],[614,615],[615,616],[616,617],[617,618],[619,620],[619,653],[621,622],[623,624],[624,625],[626,627],[627,628],[630,631],[631,632],[632,633],[633,634],[634,635],[637,638],[639,640],[640,641],[642,643],[645,646],[646,647],[647,648],[647,658],[647,659],[648,649],[649,650],[651,652],[651,654],[652,653],[655,656],[656,657],[657,658],[659,660],[660,661],[662,663],[664,665],[665,666],[666,667],[667,668],[668,669]]}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="fmeocr.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+
+// ---- Places (approx. centre, lat/lng) ----
+let DEPOT=[-37.7535,176.0992],DEPOT_Q="Matakokiri Drive, Tauriko, Tauranga 3110, New Zealand";
+const REGIONS={"northland-auckland": {"label": "Northland + Auckland", "bbox": [-37.65, -34.3, 172.5, 175.95]}, "waikato": {"label": "Waikato + Hamilton", "bbox": [-39.25, -36.7, 174.5, 176.45]}, "bay-of-plenty": {"label": "Bay of Plenty, Coromandel, Rotorua, Taupō", "bbox": [-39.4, -36.45, 175.25, 177.95]}, "hawkes-bay-gisborne": {"label": "Hawke's Bay + Gisborne", "bbox": [-40.65, -37.4, 175.75, 178.65]}, "taranaki-manawatu": {"label": "Taranaki + Manawatū-Whanganui", "bbox": [-40.75, -38.45, 173.6, 176.45]}, "wellington": {"label": "Wellington + Wairarapa", "bbox": [-41.7, -39.8, 174.5, 176.6]}, "nelson-marlborough": {"label": "Nelson, Tasman, Marlborough", "bbox": [-42.65, -40.4, 171.8, 174.5]}, "west-coast": {"label": "West Coast", "bbox": [-44.25, -40.7, 167.8, 172.6]}, "canterbury": {"label": "Canterbury", "bbox": [-44.85, -42.2, 170.0, 174.1]}, "otago-southland": {"label": "Otago + Southland", "bbox": [-47.4, -43.95, 166.3, 171.4]}};
+const LOC={"fliway tauranga":DEPOT,"tauranga":[-37.686,176.167],"tauranga south":[-37.700,176.160],"the avenues":[-37.690,176.163],"gate pa":[-37.711,176.145],"greerton":[-37.725,176.130],"judea":[-37.700,176.140],"brookfield":[-37.695,176.125],"bethlehem":[-37.693,176.108],"otumoetai":[-37.670,176.140],"matua":[-37.658,176.128],"bellevue":[-37.677,176.130],"cherrywood":[-37.687,176.133],"merivale":[-37.710,176.137],"parkvale":[-37.712,176.143],"poike":[-37.725,176.152],"welcome bay":[-37.725,176.185],"hairini":[-37.715,176.175],"maungatapu":[-37.705,176.187],"ohauiti":[-37.745,176.170],"pyes pa":[-37.770,176.120],"tauriko":[-37.740,176.090],"the lakes":[-37.733,176.103],"sulphur point":[-37.665,176.165],"mount maunganui":[-37.640,176.185],"mt maunganui":[-37.640,176.185],"omanu":[-37.665,176.215],"arataki":[-37.680,176.235],"bayfair":[-37.676,176.225],"papamoa":[-37.700,176.290],"papamoa beach":[-37.695,176.300],"papamoa east":[-37.720,176.340],"wairakei":[-37.720,176.340],"te puna":[-37.665,176.065],"omokoroa":[-37.640,176.045],"aongatete":[-37.600,175.990],"katikati":[-37.553,175.917],"athenree":[-37.450,175.950],"waihi beach":[-37.405,175.940],"waihi":[-37.390,175.840],"waikino":[-37.410,175.770],"paeroa":[-37.380,175.670],"ngatea":[-37.275,175.495],"thames":[-37.140,175.540],"whangamata":[-37.205,175.870],"onemana":[-37.155,175.885],"tairua":[-37.005,175.850],"pauanui":[-37.020,175.860],"hikuai":[-37.060,175.770],"whenuakite":[-36.905,175.780],"hahei":[-36.840,175.800],"cooks beach":[-36.835,175.735],"whitianga":[-36.835,175.700],"kuaotunu":[-36.725,175.735],"matarangi":[-36.730,175.660],"coromandel":[-36.760,175.500],"te puke":[-37.785,176.325],"paengaroa":[-37.815,176.410],"pongakawa":[-37.835,176.480],"maketu":[-37.755,176.455],"otamarakau":[-37.830,176.580],"matata":[-37.890,176.750],"edgecumbe":[-37.975,176.825],"te teko":[-38.035,176.800],"kawerau":[-38.085,176.700],"awakeri":[-38.000,176.890],"coastlands":[-37.945,176.960],"whakatane":[-37.953,176.990],"ohope":[-37.975,177.055],"taneatua":[-38.065,177.005],"opotiki":[-38.005,177.285],"awakaponga":[-37.925,176.775],"tawera":[-38.096,176.994],"otakiri":[-37.975,176.735],"thornton":[-37.925,176.865],"poroporo":[-37.985,176.960],"onepu":[-38.040,176.760],"rangitaiki":[-37.950,176.850],"pikowai":[-37.865,176.660],"manawahe":[-37.930,176.690],"matata":[-37.890,176.750],"te mahoe":[-38.120,176.840],"otamarakau":[-37.830,176.580],"pukehina":[-37.810,176.530],"te ranga":[-37.830,176.250],"rangiuru":[-37.800,176.380],"te matai":[-37.810,176.300],"ohope beach":[-37.975,177.055],"rotorua":[-38.137,176.252],"ngongotaha":[-38.083,176.210],"fairy springs":[-38.110,176.235],"kawaha point":[-38.110,176.250],"koutu":[-38.125,176.237],"mangakakahi":[-38.130,176.225],"western heights":[-38.130,176.210],"pukehangi":[-38.150,176.212],"glenholme":[-38.150,176.245],"fenton park":[-38.150,176.262],"springfield":[-38.155,176.230],"victoria":[-38.140,176.245],"fordlands":[-38.160,176.240],"owhata":[-38.130,176.300],"lynmore":[-38.150,176.290],"ngapuna":[-38.140,176.275],"hillcrest":[-38.145,176.230],"holdens bay":[-38.115,176.305],"lake okareka":[-38.165,176.360],"okere falls":[-38.020,176.340],"rotoiti":[-38.040,176.430],"rotoma":[-38.040,176.580],"mamaku":[-38.100,176.080],"tikitere":[-38.065,176.355],"reporoa":[-38.435,176.340],"atiamuri":[-38.390,176.025],"mangakino":[-38.370,175.775],"taupo":[-38.686,176.070],"nukuhau":[-38.670,176.080],"acacia bay":[-38.700,176.030],"wharewaka":[-38.730,176.090],"hilltop":[-38.690,176.090],"richmond heights":[-38.705,176.095],"waipahihi":[-38.705,176.085],"kinloch":[-38.660,175.910],"wairakei village":[-38.625,176.100],"turangi":[-38.990,175.810],"tokoroa":[-38.220,175.870],"putaruru":[-38.050,175.780],"tirau":[-37.975,175.755],"matamata":[-37.810,175.775],"te aroha":[-37.540,175.710]};
+const GENERIC=new Set(["tauranga","rotorua","taupo","papamoa","whakatane"]);
+const KEYS=Object.keys(LOC).sort((a,b)=>b.length-a.length);
+const titleCase=k=>k.replace(/\b\w/g,c=>c.toUpperCase());
+
+function findIn(txt){
+  const text=' '+norm(txt)+' ';let best=null;
+  for(const k of KEYS){if(new RegExp('[^a-z]'+k.replace(/ /g,'\\s+')+'[^a-z]').test(text)){if(!best)best=k;else if(GENERIC.has(best)&&!GENERIC.has(k))best=k}}
+  return best;
+}
+function placeOf(stop){
+  const a=findIn(stop.addr),s=findIn(stop.suburb);
+  if(a&&!GENERIC.has(a))return a; // town written in the address beats FME's suburb column
+  return s||a;
+}
+
+// ---- State ----
+let stops=[],seq=[],nid=1,manual=false;
+const S={dir:'near',pick:false,home:true,due:true,dueV:2,areaOrder:[],areaMode:'auto',driverBase:'',leave:'08:30',depot:'fliway tauranga',region:'bay-of-plenty',depotAddr:'Fliway Tauranga, Matakokiri Drive, Tauriko',depotLL:null,cap:{1:15,2:20,4:25}};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+function unclip(t){t=String(t||'');if(!/\.\.\.|…/.test(t))return t.trim();const parts=t.split(',');const keep=parts.filter((p,i)=>i===0||!/\.\.\.|…/.test(p)).map(p=>p.replace(/\s*(\.\.\.|…).*$/,''));return keep.join(',').replace(/\s+/g,' ').trim()}
+function mk(o){o={...o,addr:unclip(o.addr||o.address),address:'',customer:unclip(o.customer),receiver:unclip(o.receiver),suburb:unclip(o.suburb||o.town),gmaps:unclip(o.gmaps)};let cu=o.customer||o.receiver||'',ad=o.addr||o.address||'';if(!o.receiver&&ad.includes(',')&&!/^\s*(\d|unit|flat|shop|lot)/i.test(ad)){const p=ad.split(',');if(!/^\s*(\d+[a-z]?(\/\d+[a-z]?)?\s+\S|unit|flat|shop|lot\b)/i.test(p[0])&&p.slice(1).some(x=>/\d/.test(x))){if(!o.client)o.client=cu;cu=p[0].trim();ad=p.slice(1).join(',').trim()}}let nt=o.notes||'';const cm=ad.match(/,?\s*(collection arranged.*)$/i);if(cm){nt=(nt?nt+'; ':'')+cm[1];ad=ad.slice(0,cm.index).trim()}
+  return {id:nid++,job:o.job||'',customer:cu,client:o.client||'',qty:+o.qty||0,weight:+o.weight||0,due:normTime(o.due),addr:ad,suburb:o.suburb||o.town||'',cube:+o.cube||0,type:/^p/i.test(o.type||'')?'P':'D',notes:nt,clean:typeof o.gmaps==='string'?o.gmaps.trim():'',est:(isFinite(o.lat)&&isFinite(o.lng)&&o.lat)?[+o.lat,+o.lng]:null,area:null}}
+function normTime(t){const m=String(t||'').match(/(\d{1,2})[:.](\d{2})/);return m?String(+m[1]).padStart(2,'0')+':'+m[2]:''}
+const toMin=t=>{const m=String(t||'').match(/^(\d\d):(\d\d)$/);return m?+m[1]*60+ +m[2]:null};
+const fromMin=x=>{const n=Math.round(x);return String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
+const dueOf=s=>{const v=toMin(s.due);return s.type==='D'&&v!=null&&v>=360?v:null};
+function locate(s){
+  const k=s.area||placeOf(s);
+  if(s.geo&&!s.area){s.ll=s.geo;s.place=k||null;s.src='geo';return}
+  if(k&&LOC[k]&&s.est&&!s.area&&km(LOC[k],s.est)<12){s.ll=s.est;s.place=k;s.src='area'}
+  else if(k&&LOC[k]){s.ll=LOC[k];s.place=k;s.src='area'}
+  else if(s.est){s.ll=s.est;s.place=null;s.src='est'}
+  else{s.ll=null;s.place=null;s.src=null}
+}
+
+// ---- Routing ----
+const R=6371;
+function km(a,b){const t=Math.PI/180,dl=(b[0]-a[0])*t,dg=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))*1.3}
+function solve(pts,start,end){
+  // pts: array of [lat,lng]; returns order of indices
+  const left=pts.map((_,i)=>i),path=[];let cur=start;
+  while(left.length){let bi=0,bd=Infinity;left.forEach((i,j)=>{const d=km(cur,pts[i]);if(d<bd){bd=d;bi=j}});const i=left.splice(bi,1)[0];path.push(i);cur=pts[i]}
+  const P=i=>i<0?start:i>=path.length?end:pts[path[i]];
+  let imp=true,guard=0;
+  while(imp&&guard++<200){imp=false;
+    for(let i=0;i<path.length-1;i++)for(let j=i+1;j<path.length;j++){
+      const d0=km(P(i-1),P(i))+km(P(j),P(j+1)),d1=km(P(i-1),P(j))+km(P(i),P(j+1));
+      if(d1<d0-1e-6){path.splice(i,j-i+1,...path.slice(i,j+1).reverse());imp=true}
+    }}
+  return path;
+}
+function streetKey(s){const a=norm(s.addr).replace(/^(unit|flat|shop)\s*\w+[,\s]*/,'');const m=a.match(/^(\d+)\w?\s+(.*)$/);return m?[m[2].split(',')[0].trim(),+m[1]]:[a.split(',')[0],0]}
+function sequence(){
+  const depot=LOC[S.depot];
+  stops.forEach(locate);
+  const routeSet=(list,start,end)=>{
+    const cl=new Map();
+    list.forEach(s=>{const k=s.ll[0].toFixed(3)+','+s.ll[1].toFixed(3);if(!cl.has(k))cl.set(k,{ll:s.ll,items:[]});cl.get(k).items.push(s)});
+    const C=[...cl.values()];
+    let ord=solve(C.map(c=>c.ll),start,end);
+    if(start===end&&ord.length>1){
+      const f=km(start,C[ord[0]].ll),l=km(start,C[ord[ord.length-1]].ll);
+      if((S.dir==='near'&&f>l)||(S.dir==='far'&&f<l))ord.reverse();
+    } else if(S.dir==='far'&&ord.length>1&&!S.home){ord.reverse()}
+    const out=[];
+    ord.forEach(i=>{C[i].items.sort((a,b)=>{const x=streetKey(a),y=streetKey(b);return x[0]<y[0]?-1:x[0]>y[0]?1:x[1]-y[1]});out.push(...C[i].items)});
+    return out;
+  };
+  const placed=stops.filter(s=>s.ll),lost=stops.filter(s=>!s.ll);
+  let out;
+  const endPt=S.home?depot:null;
+  if(S.pick){
+    const del=placed.filter(s=>s.type==='D'),pk=placed.filter(s=>s.type==='P');
+    const d=del.length?routeSet(del,depot,endPt||depot):[];
+    const from=d.length?d[d.length-1].ll:depot;
+    const p=pk.length?routeSet(pk,from,endPt||from):[];
+    out=[...d,...p];
+  } else out=placed.length?routeSet(placed,depot,endPt||depot):[];
+  if(S.due){
+    const timed=placed.filter(s=>dueOf(s)!=null),bands=[...new Set(timed.map(dueOf))].sort((a,b)=>a-b);
+    if(bands.length>1){
+      let from=depot,res=[];
+      bands.slice(0,-1).forEach(b=>{const g=placed.filter(s=>dueOf(s)===b&&!(S.pick&&s.type==='P'));if(g.length){const r=routeSet(g,from,depot);res.push(...r);from=r[r.length-1].ll}});
+      const used=new Set(res.map(s=>s.id));
+      const restD=placed.filter(s=>!used.has(s.id)&&!(S.pick&&s.type==='P'));
+      if(restD.length){const r=routeSet(restD,from,endPt||depot);res.push(...r);from=r[r.length-1].ll}
+      if(S.pick){const pk=placed.filter(s=>s.type==='P');if(pk.length)res.push(...routeSet(pk,from,endPt||from))}
+      out=res;
+    }
+  }
+  seq=[...out,...lost].map(s=>s.id);manual=false;view=null;dirty=false;setRunState();
+  render();
+}
+
+// ---- Render ----
+const byId=id=>stops.find(s=>s.id===id);
+function ordered(){return seq.map(byId).filter(Boolean)}
+// Jobs at the same address = one stop. Key ignores the receiver name and street-type spelling.
+function gkey(s){
+  const a=norm(unclip(s.addr)).replace(/\b(street)\b/g,'st').replace(/\b(road)\b/g,'rd').replace(/\b(avenue)\b/g,'ave').replace(/\b(drive)\b/g,'dr').replace(/\b(place)\b/g,'pl').replace(/\b(crescent)\b/g,'cres').replace(/[^a-z0-9]/g,'');
+  if(a.length<4)return 'id'+s.id;
+  return a+'|'+norm(unclip(s.suburb)).replace(/[^a-z]/g,'').slice(0,6);
+}
+let GROUPS=[],GMAP={};
+function buildGroups(){
+  const m=new Map(),out=[];
+  ordered().forEach(s=>{const k=gkey(s);if(!m.has(k)){m.set(k,out.length);out.push([])}out[m.get(k)].push(s)});
+  GROUPS=out;GMAP={};out.forEach((g,i)=>g.forEach(s=>GMAP[s.id]=i));
+  seq=out.flat().map(s=>s.id);
+}
+const stopNo=id=>(GMAP[id]??-1)+1;
+const svcMin=s=>8+Math.max(0,Math.min(12,(+s.qty||0)-3));
+function schedule(list){
+  const st=toMin($('fStart').value)??420,lv=S.pre?st+15:Math.max(toMin($('fLeave').value)??510,st);
+  const ev=[{t:st,k:'start'},{t:lv,k:'leave'}],eta={};
+  let t=lv,c=DEPOT,lastRest30=st,lastAny=st,where='depot';
+  const brk=(len)=>{ev.push({t,k:'break',len,where});t+=len;lastAny=t;if(len>=30)lastRest30=t};
+  const grp=[];const gm=new Map();list.forEach(s=>{const k=GMAP[s.id]??('x'+s.id);if(!gm.has(k)){gm.set(k,grp.length);grp.push([])}grp[gm.get(k)].push(s)});
+  const rt=liveRT();let li=0;
+  grp.filter(g=>g[0].ll).forEach(g=>{
+    const s=g[0];const dm=rt?rt.legMin[li++]:leg(c,s.ll).km/60*60,sv=Math.min(25,8+3*(g.length-1)+Math.max(0,g.reduce((a,x)=>a+(+x.qty||0),0)-3));
+    if(t+dm+sv-lastRest30>330)brk(30);            // Class 2 work-time rule: 30-min break before 5.5 h work — taken at the last stop before the limit
+    t+=dm;g.forEach(x=>eta[x.id]=t);ev.push({t,k:'stop',s,g,n:stopNo(s.id)});t+=sv;c=s.ll;
+    where=`after stop ${stopNo(s.id)}, ${s.suburb||(s.place?titleCase(s.place):'')}`;
+  });
+  if(S.home&&grp.some(g=>g[0].ll)){const dm=rt?rt.legMin[li]:leg(c,DEPOT).km;if(t+dm-lastRest30>330)brk(30);t+=dm}
+  ev.push({t,k:'back'});
+  return{ev,eta,back:t,work:t-st};
+}
+function etas(list){return schedule(list).eta}
+const hm=m=>`${Math.floor(m/60)}h ${String(Math.round(m%60)).padStart(2,'0')}m`;
+function renderWindows(list){
+  const el=$('winRow');if(!el)return;const c={};list.forEach(s=>{const d=dueOf(s);if(d!=null){const k=fromMin(d);c[k]=(c[k]||0)+1}});
+  const ks=Object.keys(c).sort();if(!ks.length){el.hidden=true;return}
+  const E=etas(list);const late=list.filter(s=>{const d=dueOf(s);return d!=null&&E[s.id]!=null&&E[s.id]>d}).length;
+  el.hidden=false;el.innerHTML=`<b>Drop-off windows:</b> ${ks.map(k=>`by ${k} ×${c[k]}`).join(' · ')}${S.due?'':' · <i>not being used</i>'}${late?` · <span style="color:var(--red);font-weight:600">${late} would be late</span>`:' · <span style="color:var(--limeInk);font-weight:600">all on time</span>'}`;
+}
+function renderPlan(list){
+  const el=$('plan');if(!el)return;if(!list.length){el.innerHTML='<li>Load a run to see the plan.</li>';return}
+  const P=schedule(list),rows=[];let firstStop=null,lastStop=null;
+  const flush=()=>{if(firstStop){rows.push(`<li><b>${fromMin(firstStop.t)}</b><span>Stops ${firstStop.n}${lastStop&&lastStop!==firstStop?'–'+lastStop.n:''} · ${esc([...new Set(P.ev.filter(e=>e.k==='stop'&&e.n>=firstStop.n&&e.n<=(lastStop||firstStop).n).map(e=>e.s.suburb||titleCase(e.s.place||'')))].join(', '))}</span></li>`);firstStop=lastStop=null}};
+  P.ev.forEach(e=>{
+    if(e.k==='stop'){if(!firstStop)firstStop=e;lastStop=e;return}
+    flush();
+    if(e.k==='start')rows.push(`<li><b>${fromMin(e.t)}</b><span>${S.pre?'Start · pre-start check (truck pre-loaded)':'Start · load truck (load order on sheet)'}</span></li>`);
+    if(e.k==='leave')rows.push(`<li class="key"><b>${fromMin(e.t)}</b><span>Leave depot</span></li>`);
+    if(e.k==='break')rows.push(`<li class="brk"><b>${fromMin(e.t)}</b><span>30-min break · ${esc(e.where)}</span></li>`);
+    if(e.k==='back')rows.push(`<li class="key"><b>${fromMin(e.t)}</b><span>Back at depot · work day ${hm(P.work)}</span></li>`);
+  });
+  if(P.work>13*60)rows.push(`<li class="warn"><b>!</b><span>Over the 13 h work-day limit — split this run.</span></li>`);
+  el.innerHTML=rows.join('');
+}
+function totalKm(list){const rt=liveRT();if(rt)return rt.km;const d=LOC[S.depot];let t=0,c=d;list.filter(s=>s.ll).forEach(s=>{t+=leg(c,s.ll).km;c=s.ll});if(S.home&&c!==d)t+=leg(c,d).km;return t}
+function areaOptions(sel){return '<option value="">Set area…</option>'+Object.keys(LOC).filter(k=>k!=='fliway tauranga').sort().map(k=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(titleCase(k))}</option>`).join('')}
+function render(){
+  buildGroups();
+  const list=ordered();
+  const tb=$('tbody');
+  if(!list.length){tb.innerHTML='<tr><td colspan="12" class="empty">No stops yet — paste or drop a run sheet above.</td></tr>'}
+  const E=etas(list);
+  if(list.length)tb.innerHTML=list.map((s,i)=>{const g=GMAP[s.id],first=i===0||GMAP[list[i-1].id]!==g,cnt=GROUPS[g].length;return `<tr draggable="true" data-id="${s.id}" class="${first?'gfirst':'gcont'}">
+    <td class="hand" aria-hidden="true">${first?'⠿':''}</td>
+    <td class="sn">${first?g+1:''}${first&&cnt>1?`<span class="jc">${cnt} jobs</span>`:''}</td>
+    <td><button class="tp ${s.type}" data-act="type" aria-label="Type ${s.type==='D'?'delivery':'pickup'}, click to change">${s.type}</button></td>
+    <td class="c-job"><input data-f="job" value="${esc(s.job)}" aria-label="Job number"></td>
+    <td class="full"><input data-f="customer" value="${esc(s.customer)}" aria-label="Receiver">${s.client?`<div class="cl">${esc(s.client)}</div>`:''}</td>
+    <td class="full c-addr"><input data-f="addr" value="${esc(s.addr)}" aria-label="Address"></td>
+    <td><input data-f="suburb" value="${esc(s.suburb)}" aria-label="Suburb or town"></td>
+    <td class="r" style="width:64px"><input data-f="qty" type="number" min="0" value="${s.qty||''}" aria-label="Goods qty"></td>
+    <td class="r" style="width:72px"><input data-f="cube" type="number" step="0.1" min="0" value="${s.cube||''}" aria-label="Cube"></td>
+    <td class="eta ${E[s.id]&&dueOf(s)!=null&&E[s.id]>dueOf(s)?'late':''}"><input data-f="due" value="${esc(s.due)}" placeholder="—" aria-label="Time due" style="width:62px"><span>${E[s.id]!=null?fromMin(E[s.id]):''}</span></td>
+    <td class="loc ${s.src==='area'||s.src==='geo'?'ok':s.src==='est'?'':'bad'}" title="${esc(s.geoLabel||'')}">${s.src==='geo'?(s.mq==='exact'?'✓ Exact':s.mq==='near'?'≈ Next door':'<span style="color:var(--amber)">Street only</span>'):s.src==='area'?esc(titleCase(s.place))+(s.est?' ✓':''):s.src==='est'?'Estimated':`<select data-act="area" aria-label="Choose area">${areaOptions('')}</select>`}</td>
+    <td class="mvc"><div class="mv"><button data-act="up" aria-label="Move up">↑</button><button data-act="down" aria-label="Move down">↓</button><button data-act="del" aria-label="Remove job">✕</button></div></td>
+  </tr>`}).join('');
+  const cube=list.reduce((a,s)=>a+(+s.cube||0),0),cap=S.cap[$('fClass').value]||20;
+  $('kStops').textContent=GROUPS.length;$('kStops').nextElementSibling.textContent=GROUPS.length!==list.length?`stops · ${list.length} jobs`:'stops';
+  const qty=list.reduce((a,s)=>a+(+s.qty||0),0);
+  $('kCube').textContent=cube?Math.round(cube*10)/10:qty;$('kCube').nextElementSibling.textContent=cube?'cube':'items';
+  $('kKm').textContent=Math.round(totalKm(list));$('kKm').nextElementSibling.textContent=liveRT()?'road km':'est. km';
+  const pct=Math.round(cube/cap*100);
+  const del=list.filter(s=>s.type==='D').length;
+  if(cube){$('kFull').textContent=pct+'%';$('kFullL').textContent=pct>100?'over capacity':'truck full'}
+  else{$('kFull').textContent=del+' / '+(list.length-del);$('kFullL').textContent='deliveries / pickups'}
+  drawMap();drawTruck();renderPlan(list);renderAreas();renderWindows(list);save();scheduleRoute();
+}
+
+// ---- Real map: Natural Earth coastline, lakes, highways + road routing ----
+const MD=JSON.parse(document.getElementById('mapdata').textContent);
+const ADJ=MD.nodes.map(()=>[]);MD.edges.forEach(([i,j])=>{const d=km(MD.nodes[i],MD.nodes[j])/1.3;ADJ[i].push([j,d]);ADJ[j].push([i,d])});
+const nearCache=new Map(),pathCache=new Map();
+function nearest(p){const k=p.join();if(nearCache.has(k))return nearCache.get(k);let bi=-1,bd=Infinity;MD.nodes.forEach((n,i)=>{const d=km(p,n)/1.3;if(d<bd){bd=d;bi=i}});const r=[bi,bd];nearCache.set(k,r);return r}
+function dijkstra(s,t){const k=s+'-'+t;if(pathCache.has(k))return pathCache.get(k);const n=MD.nodes.length,dist=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1),done=new Uint8Array(n);dist[s]=0;
+  for(;;){let u=-1,ud=Infinity;for(let i=0;i<n;i++)if(!done[i]&&dist[i]<ud){ud=dist[i];u=i}if(u<0||u===t)break;done[u]=1;for(const [v,w] of ADJ[u])if(dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u}}
+  let r=null;if(isFinite(dist[t])){r=[];for(let v=t;v>=0;v=prev[v])r.unshift(v)}pathCache.set(k,r);return r}
+function leg(a,b){
+  // returns {pts,[lat,lng] list, km}
+  const straight=km(a,b);if(straight<6)return{pts:[a,b],km:straight};
+  const [na,da]=nearest(a),[nb,db]=nearest(b);
+  if(na===nb||da>20||db>20)return{pts:[a,b],km:straight};
+  const p=dijkstra(na,nb);if(!p)return{pts:[a,b],km:straight};
+  const pts=[a,...p.map(i=>MD.nodes[i]),b];let d=0;for(let i=1;i<pts.length;i++)d+=km(pts[i-1],pts[i])/1.3;d*=1.12;
+  return{pts,km:Math.min(d,straight*1.6)};
+}
+const LABELS=['tauranga','mount maunganui','papamoa','te puke','katikati','waihi','whangamata','thames','tairua','whitianga','coromandel','rotorua','taupo','turangi','tokoroa','putaruru','matamata','whakatane','opotiki','kawerau','edgecumbe','matata','paengaroa','te teko','ohope','omokoroa','reporoa','mangakino','paeroa'];
+let view=null;
+function routeLegs(){const rt=liveRT();if(rt)return [{pts:rt.geom},...(rt.back&&rt.back.length?[{pts:rt.back,back:true}]:[])];const list=GROUPS.map(g=>g[0]).filter(x=>x.ll),d=LOC[S.depot],pts=[d,...list.map(x=>x.ll),...(S.home?[d]:[])],L=[];for(let i=1;i<pts.length;i++)L.push(leg(pts[i-1],pts[i]));return L}
+function fitView(){const list=ordered().filter(x=>x.ll),pts=[LOC[S.depot],...list.map(x=>x.ll)];routeLegs().forEach(l=>pts.push(...l.pts));
+  const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);view={la0:Math.min(...la),la1:Math.max(...la),lo0:Math.min(...lo),lo1:Math.max(...lo)}}
+let ROADS=null,roadReq=null,roadTimer=null;
+const roadLevel=v=>{const w=v.lo1-v.lo0;return w>1.4?2:w>0.45?1:0};
+function roadsCover(v){return ROADS&&ROADS.level===roadLevel(v)&&ROADS.bbox[0]<=v.la0&&ROADS.bbox[1]>=v.la1&&ROADS.bbox[2]<=v.lo0&&ROADS.bbox[3]>=v.lo1}
+async function ensureRoads(v){
+  if(!EN.ready||!v||roadsCover(v))return;
+  const lv=roadLevel(v),pw=(v.lo1-v.lo0)*0.6,ph=(v.la1-v.la0)*0.6,bbox=[v.la0-ph,v.la1+ph,v.lo0-pw,v.lo1+pw];
+  const key=lv+':'+bbox.map(x=>x.toFixed(3)).join(',');if(roadReq===key)return;roadReq=key;
+  try{const r=await enCall({cmd:'roads',bbox,minCls:lv});if(roadReq!==key)return;ROADS={level:lv,bbox,lines:r.roads}}catch(e){}finally{if(roadReq===key)roadReq=null}
+}
+function requestRoads(){clearTimeout(roadTimer);roadTimer=setTimeout(async()=>{if(!view)fitView();const had=roadsCover(view);await ensureRoads(view);if(!had&&roadsCover(view))drawMap()},120)}
+const ROAD_STYLE={L:[['#ffffff',1.8,'#a7b0bc',3.4],['#ffffff',3,'#8f99a6',5],['#ffd25e',3.8,'#b98a1f',6],['#ff9a3d',4.6,'#b8641c',7]],D:[['#5b6f92',1.4,'#0b1424',3],['#7f93b6',2.2,'#0b1424',4],['#c9a24a',3,'#0b1424',5],['#e08a3c',3.8,'#0b1424',6]]};
+function mapSVG(W,H,pal,forPrint){
+  if(!view)fitView();
+  const list=GROUPS.map(g=>g[0]).filter(x=>x.ll),d=LOC[S.depot];
+  const kx=Math.cos(((view.la0+view.la1)/2)*Math.PI/180),w=Math.max((view.lo1-view.lo0)*kx,.02),h=Math.max(view.la1-view.la0,.02);
+  const pad=36,sc=Math.min((W-pad*2)/w,(H-pad*2)/h),ox=(W-w*sc)/2,oy=(H-h*sc)/2;
+  const P=p=>[ox+(p[1]-view.lo0)*kx*sc,oy+(view.la1-p[0])*sc];
+  const path=l=>'M'+l.map(p=>P(p).map(v=>v.toFixed(1)).join(',')).join('L');
+  let g=`<rect width="${W}" height="${H}" fill="${pal.land}"/>`;
+  g+=MD.lakes.map(l=>`<path d="${path(l)}Z" fill="${pal.lake}" stroke="${pal.coast}" stroke-width="1"/>`).join('');
+  g+=MD.coast.map(l=>`<path d="${path(l)}" fill="none" stroke="${pal.coast}" stroke-width="2.2"/>`).join('');
+  if(roadsCover(view)){
+    // real road network: casing then fill, minor roads first
+    const sty=ROAD_STYLE[pal===PAL_D?'D':'L'],kx2=kx*sc,la1=view.la1,lo0=view.lo0;
+    const dOf=L=>{let s='';const c=L.c,o=L.o;for(let i=0;i<o.length-1;i++){for(let k=o[i];k<o[i+1];k++){const x=ox+(c[2*k+1]/1e6-lo0)*kx2,y=oy+(la1-c[2*k]/1e6)*sc;s+=(k===o[i]?'M':'L')+x.toFixed(1)+','+y.toFixed(1)}}return s};
+    const ds=ROADS.lines.map(dOf),zw=(view.lo1-view.lo0)<0.12?1.35:1;
+    ds.forEach((d,i)=>{if(d&&sty[i][2])g+=`<path d="${d}" fill="none" stroke="${sty[i][2]}" stroke-width="${(sty[i][3]*zw).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`});
+    ds.forEach((d,i)=>{if(d)g+=`<path d="${d}" fill="none" stroke="${sty[i][0]}" stroke-width="${(sty[i][1]*zw).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`});
+  } else g+=MD.roads.map(l=>`<path d="${path(l)}" fill="none" stroke="${pal.road}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  const legs=routeLegs();
+  // outbound route solid; the final leg back to the depot dashed and offset slightly so it shows beside the outbound road
+  const off=l=>l.back?l.pts.map(p=>[p[0]-0.00045*(view.lo1-view.lo0),p[1]+0.00045*(view.lo1-view.lo0)]):l.pts;
+  g+=legs.map(l=>`<path d="${path(off(l))}" fill="none" stroke="${pal.halo}" stroke-width="${l.back?5:7}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  g+=legs.map(l=>`<path d="${path(off(l))}" fill="none" stroke="${l.back?'#7c3aed':pal.route}" stroke-width="${l.back?3:3.5}" ${l.back?'stroke-dasharray="9 7"':''} stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  // town labels, skipping ones that would collide
+  const placed=[];const mk=list.map(x=>P(x.ll));
+  LABELS.forEach(k=>{const q=P(LOC[k]);if(q[0]<10||q[0]>W-60||q[1]<14||q[1]>H-10)return;if(placed.some(p=>Math.abs(p[0]-q[0])<70&&Math.abs(p[1]-q[1])<16))return;if(mk.some(m=>Math.abs(m[0]-q[0])<14&&Math.abs(m[1]-q[1])<14))return;placed.push(q);
+    g+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.5" fill="${pal.town}"/><text x="${(q[0]+5).toFixed(1)}" y="${(q[1]-4).toFixed(1)}" font-size="11.5" font-family="Barlow,Arial,sans-serif" fill="${pal.town}" stroke="${pal.land}" stroke-width="3" paint-order="stroke">${esc(titleCase(k))}</text>`});
+  const D=P(d);
+  g+=`<rect x="${(D[0]-10).toFixed(1)}" y="${(D[1]-10).toFixed(1)}" width="20" height="20" rx="4" fill="#a4d233" stroke="#0b2a5b" stroke-width="2.5"/><text x="${D[0].toFixed(1)}" y="${(D[1]+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" font-family="Arial" fill="#0b2a5b">D</text><text x="${(D[0]+14).toFixed(1)}" y="${(D[1]+18).toFixed(1)}" font-size="12" font-weight="700" font-family="Arial" fill="${pal.route}" stroke="${pal.land}" stroke-width="3" paint-order="stroke">Depot</text>`;
+  const seen={};
+  list.forEach((st,i)=>{const q=P(st.ll),k=q.map(v=>Math.round(v/6)).join(),n=seen[k]=(seen[k]||0)+1;if(n>1){const a=n*2.1,r=12+n*2.5;q[0]+=Math.cos(a)*r;q[1]+=Math.sin(a)*r}
+    const pk=GROUPS[GMAP[st.id]].every(x=>x.type==='P');g+=`<g class="dot" data-gi="${GMAP[st.id]}"><circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="11" fill="${pk?'#a4d233':'#0b2a5b'}" stroke="#fff" stroke-width="2"/><text x="${q[0].toFixed(1)}" y="${(q[1]+4).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" font-family="Arial" fill="${pk?'#0b2a5b':'#fff'}">${stopNo(st.id)}</text></g>`});
+  if(!list.length)g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="${pal.town}" font-size="15" font-family="Arial">Route appears here</text>`;
+  else if(!forPrint)g+=`<text x="10" y="${H-10}" font-size="11.5" font-family="Barlow,Arial" fill="${pal.town}" stroke="${pal.land}" stroke-width="3" paint-order="stroke">● delivery  ● pickup (lime)  ■ depot · purple dashes = back to depot · hover a stop for details</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const PAL_L={sea:'#dcebf7',land:'#e3e6df',coast:'#7fa8cf',lake:'#b9d6ef',road:'#f2b33d',halo:'#ffffff',route:'#1d4ed8',town:'#34445c'};
+const PAL_D={sea:'#0b2240',land:'#111c30',coast:'#46658c',lake:'#123460',road:'#8a6a2a',halo:'#08142b',route:'#a4d233',town:'#c9d6ee'};
+let drawQ=false;
+function drawMap(){if(drawQ)return;drawQ=true;requestAnimationFrame(()=>{drawQ=false;drawMapNow()})}
+function drawMapNow(){
+  const s=$('map'),W=s.clientWidth,H=s.clientHeight;if(!W)return;if(!view)fitView();requestRoads();
+  s.innerHTML=mapSVG(W,H,isDark()?PAL_D:PAL_L).replace(/^<svg[^>]*>|<\/svg>$/g,'');
+  s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  renderLinks();
+}
+function zoom(f,cx,cy){if(!view)fitView();const s=$('map'),W=s.clientWidth,H=s.clientHeight;cx=cx??W/2;cy=cy??H/2;
+  const fx=cx/W,fy=cy/H,lo=view.lo0+(view.lo1-view.lo0)*fx,la=view.la1-(view.la1-view.la0)*fy;
+  view={lo0:lo-(lo-view.lo0)/f,lo1:lo+(view.lo1-lo)/f,la1:la+(view.la1-la)/f,la0:la-(la-view.la0)/f};drawMap()}
+function showTip(gi,cx,cy){
+  const tip=$('mapTip'),g=GROUPS[gi];if(!g){tip.hidden=true;return}
+  const s=g[0],E=etas(ordered()),eta=E[s.id],dues=g.map(dueOf).filter(v=>v!=null),due=dues.length?Math.min(...dues):null;
+  const late=due!=null&&eta>due,nD=g.filter(x=>x.type==='D').length,nP=g.length-nD,qty=g.reduce((a,x)=>a+(+x.qty||0),0);
+  const names=[...new Set(g.map(x=>x.customer||'').filter(Boolean))];
+  tip.innerHTML=`<b>Stop ${gi+1}</b> · ETA ${eta!=null?fromMin(eta):'—'}${due!=null?` <span class="m">(due ${fromMin(due)}${late?', <span style="color:var(--red)">late</span>':''})</span>`:''}
+    <div>${esc(s.addr)}${s.suburb?', '+esc(s.suburb):''}</div>
+    <div class="m">${[nD?nD+' delivery':'' ,nP?nP+' pickup':''].filter(Boolean).join(' · ')}${qty?' · '+qty+' items':''} · load ${GROUPS.length-gi}${s.mq==='exact'?' · ✓ exact address':s.mq==='near'?' · ≈ next door':s.mq==='street'?' · street only':''}</div>
+    <ul>${g.slice(0,5).map(x=>`<li>${esc(x.job)} — ${esc(x.customer||x.client||'')}</li>`).join('')}${g.length>5?`<li>+${g.length-5} more</li>`:''}</ul>`;
+  tip.hidden=false;const box=$('mapBox').getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  let x=cx-box.left+14,y=cy-box.top+14;if(x+tw>box.width-6)x=cx-box.left-tw-14;if(y+th>box.height-6)y=cy-box.top-th-14;
+  tip.style.left=Math.max(6,x)+'px';tip.style.top=Math.max(6,y)+'px';
+}
+$('map').addEventListener('pointermove',e=>{const d=e.target.closest&&e.target.closest('.dot');if(d)showTip(+d.dataset.gi,e.clientX,e.clientY);else $('mapTip').hidden=true});
+$('map').addEventListener('pointerleave',()=>{$('mapTip').hidden=true});
+$('map').addEventListener('click',e=>{const d=e.target.closest&&e.target.closest('.dot');if(d)showTip(+d.dataset.gi,e.clientX,e.clientY)});
+$('zIn').addEventListener('click',()=>zoom(1.6));$('zOut').addEventListener('click',()=>zoom(1/1.6));$('zFit').addEventListener('click',()=>{view=null;drawMap()});
+$('map').addEventListener('wheel',e=>{e.preventDefault();const r=$('map').getBoundingClientRect();zoom(e.deltaY<0?1.25:0.8,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+{let drag=null;const box=$('mapBox');
+ box.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.target.closest('.dot'))return;e.preventDefault();try{getSelection().removeAllRanges()}catch(_){}$('mapTip').hidden=true;drag={x:e.clientX,y:e.clientY,v:{...view}};box.classList.add('grab');box.setPointerCapture(e.pointerId)});
+ box.addEventListener('pointermove',e=>{if(!drag||!drag.v.lo0)return;const s=$('map'),W=s.clientWidth,H=s.clientHeight,v=drag.v;
+   const kx=Math.cos(((v.la0+v.la1)/2)*Math.PI/180),sc=Math.min((W-72)/Math.max((v.lo1-v.lo0)*kx,.02),(H-72)/Math.max(v.la1-v.la0,.02));
+   const dlo=(e.clientX-drag.x)/sc/kx,dla=(e.clientY-drag.y)/sc;view={lo0:v.lo0-dlo,lo1:v.lo1-dlo,la0:v.la0+dla,la1:v.la1+dla};drawMap()});
+ const end=()=>{drag=null;box.classList.remove('grab')};box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);}
+
+// Google Maps directions, split into legs of up to 10 stops (Google's waypoint limit)
+function stopQuery(s){s={...s,addr:unclip(s.addr),suburb:unclip(s.suburb),clean:unclip(s.clean)};if(s.clean)return /new zealand/i.test(s.clean)?s.clean:s.clean+', New Zealand';return [s.addr.replace(/\s+/g,' ').replace(/\b(rd\s*\d+)\b/i,'').trim(),s.suburb||(s.place?titleCase(s.place):''),'New Zealand'].filter(Boolean).join(', ')}
+function gmLegs(){
+  // Phones accept at most 3 waypoints per link, so each link = origin + 3 waypoints + destination (4 new stops)
+  const list=GROUPS.map(g=>g[0]),pts=list.map((s,i)=>({q:stopQuery(s),n:i+1}));if(S.home&&list.length)pts.push({q:DEPOT_Q,n:'depot'});
+  const out=[];let origin={q:DEPOT_Q,n:0};
+  for(let i=0;i<pts.length;i+=4){
+    const chunk=pts.slice(i,i+4),dest=chunk[chunk.length-1],way=chunk.slice(0,-1);
+    const u='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(origin.q)+'&destination='+encodeURIComponent(dest.q)+(way.length?'&waypoints='+encodeURIComponent(way.map(p=>p.q).join('|')):'');
+    const nums=chunk.map(p=>p.n),first=nums[0],lastStop=[...nums].reverse().find(n=>n!=='depot');
+    out.push({label:(lastStop==null?'Back to depot':first===lastStop?`Stop ${first}`:`Stops ${first}–${lastStop}`)+(dest.n==='depot'&&lastStop!=null?' + depot':''),url:u});
+    origin=dest;
+  }
+  return out;
+}
+function renderLinks(){const el=$('gmLinks');el.innerHTML='';gmLegs().forEach(l=>{const a=document.createElement('a');a.href=l.url;a.target='_blank';a.rel='noopener';a.textContent=l.label;el.append(a)})}
+function drawTruck(){
+  const s=$('truck'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const list=ordered(),cap=S.cap[$('fClass').value]||20;
+  const x0=W<520?54:80,x1=W-14,y0=26,y1=H-36,bw=x1-x0;
+  let g=`<path d="M${x0-4} ${y1} V${y0+30} q0-8-8-8 H${x0-(W<520?40:62)} q-10 0-12 10 l-6 26 V${y1} Z" fill="#0b2a5b"/>`;
+  g+=`<rect x="${x0-(W<520?36:56)}" y="${y0+30}" width="${W<520?22:34}" height="18" rx="3" fill="#bcd2f5"/>`;
+  g+=`<rect x="${x0}" y="${y0}" width="${bw}" height="${y1-y0}" rx="4" fill="var(--bg)" stroke="var(--blue2)" stroke-width="2"/>`;
+  const load=[...list].reverse();const tot=Math.max(cap,load.reduce((a,x)=>a+(+x.cube||0),0))||1;
+  const useCube=load.some(x=>+x.cube>0);const useQty=!useCube&&load.some(x=>+x.qty>0);const qt=load.reduce((a,x)=>a+(+x.qty||1),0)||1;let x=x0+2;const inner=bw-4;
+  load.forEach((st,i)=>{const share=useCube?(+st.cube||0.2)/tot:useQty?(+st.qty||1)/qt*0.9:1/Math.max(load.length,1);const w=Math.max(share*inner,2);
+    const n=stopNo(st.id);const zone=i/load.length<1/3?'#0b2a5b':i/load.length<2/3?'#3d6fd1':'#a4d233';
+    g+=`<rect x="${x.toFixed(1)}" y="${y0+3}" width="${Math.max(w-1.5,1).toFixed(1)}" height="${y1-y0-6}" rx="2" fill="${zone}"/>`;
+    if(w>16)g+=`<text x="${(x+w/2).toFixed(1)}" y="${(y0+y1)/2+5}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${w>26?15:12}" fill="${zone==='#a4d233'?'#0b2a5b':'#fff'}">${n}</text>`;
+    x+=w});
+  g+=`<circle cx="${x0+30}" cy="${y1+12}" r="9" fill="#333"/><circle cx="${x1-36}" cy="${y1+12}" r="9" fill="#333"/><circle cx="${x0-30}" cy="${y1+12}" r="9" fill="#333"/>`;
+  g+=`<text x="${x0}" y="${y0-8}" font-size="12" fill="var(--mute)">Nose — load first</text><text x="${x1}" y="${y0-8}" text-anchor="end" font-size="12" fill="var(--mute)">Door — stop 1</text>`;
+  s.innerHTML=g;
+}
+const ro1=new ResizeObserver(()=>drawMap());ro1.observe($('map'));
+const ro2=new ResizeObserver(drawTruck);ro2.observe($('truck'));
+
+// ---- Table events ----
+$('tbody').addEventListener('change',e=>{
+  const tr=e.target.closest('tr');if(!tr)return;const s=byId(+tr.dataset.id);
+  if(e.target.dataset.act==='area'){s.area=e.target.value||null;locate(s);render();markDirty();return}
+  const f=e.target.dataset.f;if(!f)return;
+  s[f]=(f==='cube'||f==='qty')?+e.target.value||0:e.target.value;
+  if(f==='due')s.due=normTime(e.target.value);
+  if(f==='addr'||f==='suburb'){s.area=null;s.geo=null;s.geoLabel='';s.clean='';s.est=null;s.mq=null;if(EN.ready)geocodeAll().then(()=>render());locate(s);render();markDirty()}else render();
+});
+$('tbody').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const tr=b.closest('tr'),id=+tr.dataset.id,i=seq.indexOf(id),act=b.dataset.act;
+  if(act==='type'){const s=byId(id);s.type=s.type==='D'?'P':'D';render();if(S.pick)markDirty();return}
+  if(act==='del'){stops=stops.filter(s=>s.id!==id);seq.splice(i,1);render();return}
+  const gi=GMAP[id],gj=act==='up'?gi-1:gi+1;if(gj<0||gj>=GROUPS.length)return;[GROUPS[gi],GROUPS[gj]]=[GROUPS[gj],GROUPS[gi]];seq=GROUPS.flat().map(s=>s.id);manual=true;render();
+  const nb=document.querySelector(`tr[data-id="${id}"] [data-act="${act}"]`);if(nb)nb.focus();
+});
+let dragId=null;
+$('tbody').addEventListener('dragstart',e=>{const tr=e.target.closest('tr');if(!tr||e.target.tagName==='INPUT')return;dragId=+tr.dataset.id;tr.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain','x')}catch(_){}});
+$('tbody').addEventListener('dragover',e=>{if(dragId==null)return;e.preventDefault();document.querySelectorAll('tr.over').forEach(t=>t.classList.remove('over'));const tr=e.target.closest('tr');if(tr)tr.classList.add('over')});
+$('tbody').addEventListener('drop',e=>{e.preventDefault();const tr=e.target.closest('tr');if(tr&&dragId!=null){const to=+tr.dataset.id;const a=GMAP[dragId],b=GMAP[to];if(a!==b){const arr=GROUPS.slice(),[g]=arr.splice(a,1);arr.splice(b,0,g);seq=arr.flat().map(s=>s.id);manual=true}}dragId=null;render()});
+$('tbody').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('tr.drag,tr.over').forEach(t=>t.classList.remove('drag','over'))});
+
+// ---- Options ----
+$('segDir').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.dir=b.dataset.v;[...$('segDir').children].forEach(x=>x.setAttribute('aria-pressed',x===b));markDirty()});
+$('optPick').addEventListener('change',e=>{S.pick=e.target.checked;markDirty()});
+$('optHome').addEventListener('change',e=>{S.home=e.target.checked;render();markDirty()});
+$('optDue').addEventListener('change',e=>{S.due=e.target.checked;markDirty()});
+$('fLeave').addEventListener('change',e=>{if(!S.pre)S.leave=e.target.value;render()});
+$('fStart').addEventListener('change',e=>{S.start=e.target.value;syncPre();render()});
+function syncPre(){$('fLeave').disabled=S.pre;if(S.pre){const v=(toMin($('fStart').value)??420)+15;$('fLeave').value=fromMin(v)}}
+$('optPre').addEventListener('change',e=>{S.pre=e.target.checked;if(!S.pre)$('fLeave').value=S.leave||'08:30';syncPre();render()});
+$('fClass').addEventListener('change',render);
+['cap1','cap2','cap4'].forEach(id=>$(id).addEventListener('change',e=>{S.cap[id.slice(3)]=+e.target.value||1;render()}));
+['fRun','fDriver','fTruck','fDate'].forEach(id=>$(id).addEventListener('change',save));
+let dirty=false;
+function setRunState(){['reseq','runTop'].forEach(id=>{const b=$(id);if(b)b.classList.toggle('on',dirty)});const n=$('dirtyNote');if(n)n.hidden=!dirty}
+function markDirty(){dirty=true;setRunState()}
+const runNow=async()=>{sequence();if(EN.ready){await geocodeAll();await optimiseRun()}msg(EN.ready?'Run optimised on real roads with current settings.':'Run re-ordered (road data still loading — press ▶ Run again in a moment).','ok')};
+$('reseq').addEventListener('click',runNow);
+// ---- driver message: day plan + one Google Maps link per stop ----
+function driverText(){
+  buildGroups();const list=ordered();const P=schedule(list);const L=[];
+  const d=$('fDate').value?fmtDate($('fDate').value):'';
+  L.push(`${$('fRun').value||'Run'}${d?' · '+d:''}${$('fTruck').value?' · Truck '+$('fTruck').value:''}${$('fDriver').value?' · '+$('fDriver').value:''}`);
+  const brk=P.ev.filter(e=>e.k==='break').map(e=>`${fromMin(e.t)} (${e.where.replace('after stop ','after ')})`);
+  L.push(`Start ${fromMin(toMin($('fStart').value)??420)}${S.pre?' (pre-loaded)':''} · Leave ${fromMin(P.ev[1].t)} · Back ~${fromMin(P.back)}`);
+  if(brk.length)L.push(`30-min break: ${brk.join(', ')}`);
+  L.push(`${GROUPS.length} stops · ${list.length} jobs · tap a link to navigate`);L.push('');
+  P.ev.forEach(e=>{
+    if(e.k==='break'){L.push(`--- 30 MIN BREAK ${fromMin(e.t)} ---`);L.push('');return}
+    if(e.k!=='stop')return;
+    const g=e.g,s=g[0],nD=g.filter(x=>x.type==='D').length,nP=g.length-nD,qty=g.reduce((a,x)=>a+(+x.qty||0),0);
+    const what=[nD?`${nD} del`:'',nP?`${nP} pick-up`:''].filter(Boolean).join(' + ')+(qty?`, ${qty} item${qty>1?'s':''}`:'');
+    L.push(`${e.n}) ${fromMin(e.t)} ${s.addr}${s.suburb?', '+s.suburb:''} (${what})`);
+    g.forEach(x=>L.push(`   ${x.type==='P'?'PICK UP':'DELIVER'} ${x.job} ${x.customer||''}${x.notes?' – '+x.notes.replace(/;?\s*collection arranged[^;]*/ig,'').trim():''}`.replace(/ – $/,'')));
+    const dest=s.mq&&s.mq!=='none'&&s.ll?s.ll.map(v=>v.toFixed(6)).join(','):stopQuery(s);
+    L.push('   https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(dest));L.push('');
+  });
+  if(S.home)L.push(`Back to depot ~${fromMin(P.back)}: https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(DEPOT.map(v=>v.toFixed(6)).join(','))}`);
+  return L.join('\n');
+}
+async function driverLink(){
+  buildGroups();const list=ordered(),P=schedule(list);
+  const R={v:1,run:$('fRun').value||'Run',date:$('fDate').value?fmtDate($('fDate').value):'',truck:$('fTruck').value||'',driver:$('fDriver').value||'',
+    leave:fromMin(P.ev[1].t),back:fromMin(P.back),home:S.home?1:0,dep:DEPOT.map(v=>+v.toFixed(6)),
+    cube:+list.reduce((a,s)=>a+(+s.cube||0),0).toFixed(2),km:liveRT()?Math.round(RT.km):Math.round(totalKm(list)),start:fromMin(toMin($('fStart').value)??420),pre:S.pre?1:0,
+    brk:P.ev.filter(e=>e.k==='break').map(e=>[fromMin(e.t),+((e.where.match(/stop (\d+)/)||[])[1]||0)]),stops:[]};
+  P.ev.forEach(e=>{if(e.k!=='stop')return;const g=e.g,s=g[0],dues=g.map(dueOf).filter(v=>v!=null),due=dues.length?Math.min(...dues):null;
+    const st={n:e.n,eta:fromMin(e.t),a:s.addr,b:s.suburb||'',j:g.map(x=>[x.type,x.job,x.customer||x.client||'',+x.qty||0,(x.notes||'').replace(/;?\s*collection arranged[^;]*/ig,'').trim()])};
+    if(due!=null){st.due=fromMin(due);if(e.t>due)st.late=1}
+    if(s.mq&&s.mq!=='none'&&s.ll){st.lat=+s.ll[0].toFixed(6);st.lng=+s.ll[1].toFixed(6)}
+    R.stops.push(st)});
+  // route line for the driver's map: thinned to ~350 points, Google polyline encoded
+  const rt=liveRT();
+  if(rt&&rt.geom&&rt.geom.length>1){
+    const g=rt.geom,step=Math.max(1,Math.ceil(g.length/350)),pts=[];for(let i=0;i<g.length;i+=step)pts.push(g[i]);pts.push(g[g.length-1]);
+    let out='',pl=0,pg=0;const enc=v=>{v=v<0?~(v<<1):v<<1;let s='';while(v>=32){s+=String.fromCharCode((32|(v&31))+63);v>>=5}return s+String.fromCharCode(v+63)};
+    pts.forEach(p=>{const la=Math.round(p[0]*1e5),lo=Math.round(p[1]*1e5);out+=enc(la-pl)+enc(lo-pg);pl=la;pg=lo});R.rt=out;
+  }
+  const cs=new Blob([JSON.stringify(R)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const u=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+  return driverBaseUrl().replace(/#.*$/,'')+'#'+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function driverBaseUrl(){return S.driverBase||(/^https?:/.test(location.protocol)?new URL('driver/',location.href).href:'')}
+$('fDriverBase').value=S.driverBase||'';$('fDriverBase').placeholder=driverBaseUrl()||'https://…';
+$('fDriverBase').addEventListener('change',e=>{const v=e.target.value.trim();S.driverBase=/^https:\/\//.test(v)?v:'';e.target.value=S.driverBase;save()});
+$('copyApp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('openApp').href);$('sendNote').textContent='Driver app link copied: paste it into a text or WhatsApp.'}catch(e){$('sendNote').textContent='Copy blocked: long-press the Preview button and copy the link.'}});
+$('sendBtn').addEventListener('click',async()=>{
+  if(driverBaseUrl()&&ordered().length){try{const l=await driverLink();$('openApp').href=l;$('appRow').hidden=false}catch(e){$('appRow').hidden=true}}else $('appRow').hidden=true;
+  if(!ordered().length){msg('Load a run first.','err');return}
+  let t=driverText();
+  if(!$('appRow').hidden&&$('openApp').href.includes('#')){   // app is live: send one short message with the run link
+    const P=schedule(ordered());
+    t=`${$('fRun').value||'Run'}${$('fDate').value?' · '+fmtDate($('fDate').value):''}${$('fTruck').value?' · Truck '+$('fTruck').value:''}\n${GROUPS.length} stops · leave ${fromMin(P.ev[1].t)} · back ~${fromMin(P.back)}\nTap to open your run:\n${$('openApp').href}`;
+  }
+  $('sendText').value=t;$('waSend').href='https://wa.me/?text='+encodeURIComponent(t);
+  $('sendNote').textContent=t.length>3500?'Long run: if WhatsApp cuts it off, use Copy and paste it instead.':'';
+  $('sendBox').hidden=false;$('sendText').scrollTop=0;
+});
+$('copySend').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('sendText').value);$('sendNote').textContent='Copied: paste it into a text or WhatsApp to the driver.'}catch(e){$('sendText').select();$('sendNote').textContent='Select-all is on: press Ctrl+C (or long-press → Copy on a phone).'}});
+$('closeSend').addEventListener('click',()=>{$('sendBox').hidden=true});
+// Reverse: keep the area order, flip the direction of stops inside each area block
+$('revBtn').addEventListener('click',async()=>{
+  buildGroups();if(GROUPS.length<2)return;
+  const kmBefore=liveRT()?RT.km:null;
+  const eo=effOrder(),rk=g=>{const r=eo.indexOf(areaOf(g[0]));return eo.length?(r>=0?r:eo.length):0};
+  const blocks=[];GROUPS.forEach(g=>{const r=rk(g);if(!blocks.length||blocks[blocks.length-1].r!==r)blocks.push({r,gs:[]});blocks[blocks.length-1].gs.push(g)});
+  // single block (no area order): reverse the whole run
+  const out=blocks.flatMap(b=>b.gs.slice().reverse());
+  seq=out.flat().map(s=>s.id);manual=true;RT=null;buildGroups();render();
+  if(EN.ready){await fetchRoute();if(liveRT())enStatus(`Reversed direction: ${RT.km.toFixed(0)} km · ${hm(RT.mins)} driving`+(kmBefore!=null?` (was ${kmBefore.toFixed(0)} km). Press ▶ Run to go back to the optimiser's pick.`:''),'ok')}
+});
+$('areaChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode){S.areaMode=b.dataset.mode;S.areaOrder=[]}
+  else{const a=b.dataset.a;S.areaMode='set';if(!(S.areaOrder&&S.areaOrder.length))S.areaOrder=[];const i=S.areaOrder.indexOf(a);if(i>=0)S.areaOrder.splice(i,1);else S.areaOrder.push(a);if(!S.areaOrder.length)S.areaMode='auto'}
+  renderAreas();save();if(EN.ready)runNow();else markDirty()});$('runTop').addEventListener('click',runNow);
+$('addStop').addEventListener('click',()=>{const s=mk({});stops.push(s);seq.push(s.id);$('sampleNote').hidden=true;render();const r=document.querySelector(`tr[data-id="${s.id}"] input[data-f="customer"]`);if(r)r.focus()});
+$('clearAll').addEventListener('click',()=>{stops=[];seq=[];$('sampleNote').hidden=true;msg('Cleared.','');render()});
+
+function msg(t,c,el='status'){const m=$(el);m.textContent=t;m.className='status '+(c||'')}
+
+// ---- Parsing ----
+function parseCSV(text,delim){
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===delim){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  row.push(f);rows.push(row);return rows.filter(r=>r.some(x=>x.trim()));
+}
+const COLS={job:/con(\s|-)?(no|note|#)|connote|consign.*no|^job|docket|tracking/i,receiver:/consignee|receiver|deliver to|recipient/i,customer:/customer|client|company|^name/i,addr:/^\s*(delivery\s+)?address\s*$|street|addr(?!ess type)/i,suburb:/suburb|town|city|locality/i,cube:/cube|cubic|m3|cbm|vol/i,weight:/weight|kg/i,qty:/qty|items|pieces|pcs|units|goods/i,due:/time due|due|eta|window/i,type:/^\s*activity|^\s*type\s*$|job type|del.*pick|d\/p/i,notes:/note|instruction|comment|special/i};
+function localParse(text){
+  const delim=text.includes('\t')?'\t':text.includes(',')?',':null;if(!delim)return null;
+  const rows=parseCSV(text.trim(),delim);if(rows.length<2)return null;
+  let hi=rows.findIndex(r=>r.some(c=>COLS.addr.test(c)));if(hi<0||hi>5)return null;
+  const h=rows[hi],map={};
+  for(const k of ['addr','suburb','cube','weight','qty','due','type','notes','job','receiver','customer'])h.forEach((c,i)=>{if(map[k]==null&&!Object.values(map).includes(i)&&COLS[k].test(c))map[k]=i});
+  return rows.slice(hi+1).map(r=>{const o={};for(const k in map)o[k]=(r[map[k]]||'').trim();if(o.cube)o.cube=parseFloat(o.cube.replace(/[^\d.]/g,''))||0;if(o.qty)o.qty=parseFloat(o.qty)||0;if(o.weight)o.weight=parseFloat(String(o.weight).replace(/[^\d.]/g,''))||0;if(o.customer&&!o.receiver){o.client=o.customer;o.customer=''}return o}).filter(o=>o.addr||o.customer);
+}
+
+// ---- Screenshot reading: free text recognition in the browser (Tesseract), tuned for the FME grid ----
+let OCRW=null;
+async function ocrWorker(){
+  if(OCRW)return OCRW;
+  if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='ocr/tesseract.min.js';sc.onload=res;sc.onerror=()=>rej({message:'Couldn\'t load the screen reader — check the internet connection.'});document.head.append(sc)});
+  const base=new URL('ocr/',location.href).href;
+  OCRW=await Tesseract.createWorker('eng',1,{langPath:base,workerPath:base+'worker.min.js',corePath:base,gzip:true,workerBlobURL:false});
+  await OCRW.setParameters({tessedit_pageseg_mode:'6',user_defined_dpi:'300'});
+  return OCRW;
+}
+async function ocrImage(file){
+  const bmp=await createImageBitmap(file);const w0=bmp.width,h0=bmp.height;
+  const c0=document.createElement('canvas');c0.width=w0;c0.height=h0;const x0=c0.getContext('2d',{willReadFrequently:true});x0.drawImage(bmp,0,0);
+  const lines0=FMEOCR.gridLines(x0.getImageData(0,0,w0,h0).data,w0,h0);
+  const sc=w0<2600?2:1,w=w0*sc,h=h0*sc;
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,w,h);
+  const lines=lines0.map(v=>v*sc+sc/2);const im=x.getImageData(0,0,w,h);FMEOCR.prep(im.data,w,h,lines);x.putImageData(im,0,0);
+  const W=await ocrWorker();const r=await W.recognize(c,{},{blocks:true});
+  const words=[];for(const b of r.data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const wd of l.words)words.push({text:wd.text,x0:wd.bbox.x0,y0:wd.bbox.y0,x1:wd.bbox.x1,y1:wd.bbox.y1});
+  const d=words.map(o=>o.text.match(/^(\d{1,2})\/(\d{1,2})\/(20\d\d)$/)).find(Boolean);
+  return {jobs:FMEOCR.parse(words,lines,w),date:d?`${d[3]}-${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}`:''};
+}
+// Pages that overlap (same rows at the bottom of one and top of the next) are joined without doubling up
+function joinPages(pages){
+  const key=j=>String(j.address||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,24)+'|'+(j.cube||'');let out=[];
+  for(const p of pages){let k=Math.min(out.length,p.length);for(;k>0;k--){if(out.slice(-k).map(key).join('\n')===p.slice(0,k).map(key).join('\n'))break}out=out.concat(p.slice(k))}
+  return out;
+}
+// Reads JSON out of a reply even with extra text, code fences, or a cut-off ending (keeps every complete job row)
+function parseLoose(t){
+  t=String(t).replace(/```(?:json)?/gi,'').trim();
+  const a=t.indexOf('{'),ab=t.indexOf('['),b=t.lastIndexOf('}');
+  if(ab>=0&&(a<0||ab<a)){try{return JSON.parse(t.slice(ab,t.lastIndexOf(']')+1))}catch(e){}}
+  if(a>=0&&b>a&&!(ab>=0&&ab<a)){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  // salvage: walk the jobs array and keep each complete {...}
+  const ji=t.search(/"jobs"\s*:\s*\[/);const start=ji>=0?t.indexOf('[',ji)+1:(ab>=0?ab+1:-1);if(start<=0)return null;
+  const jobs=[];let depth=0,s=-1,inStr=false,esc2=false;
+  for(let i=start;i<t.length;i++){const c=t[i];
+    if(inStr){if(esc2)esc2=false;else if(c==='\\')esc2=true;else if(c==='"')inStr=false;continue}
+    if(c==='"'){inStr=true;continue}
+    if(c==='{'){if(depth===0)s=i;depth++}
+    else if(c==='}'){depth--;if(depth===0&&s>=0){try{jobs.push(JSON.parse(t.slice(s,i+1)))}catch(e){}s=-1}}
+    else if(c===']'&&depth===0)break;
+  }
+  const meta={};['run','driver','truck','date'].forEach(k=>{const m=t.match(new RegExp('"'+k+'"\\s*:\\s*"([^"]*)"'));if(m)meta[k]=m[1]});
+  return jobs.length?{...meta,jobs}:null;
+}
+function loadJobs(arr,meta){
+  if(!arr||!arr.length){msg('No jobs found on that sheet.','err');return}
+  stops=arr.map(mk);seq=stops.map(s=>s.id);$('sampleNote').hidden=true;
+  if(meta){if(meta.run)$('fRun').value=meta.run;if(meta.driver)$('fDriver').value=meta.driver;if(meta.truck)$('fTruck').value=meta.truck;if(/^\d{4}-\d\d-\d\d$/.test(meta.date||''))$('fDate').value=meta.date}
+  sequence();
+  if(EN.ready)geocodeAll().then(()=>{const l2=stops.filter(s=>!s.ll).length;msg(`${stops.length} jobs read.`+(l2?` ${l2} couldn't be placed (red): check the address.`:' All addresses found.'),l2?'err':'ok');return optimiseRun()});
+  const lost=stops.filter(s=>!s.ll).length,est=stops.filter(s=>s.src==='est').length;
+  msg(`${stops.length} stops sequenced.`+(lost?` ${lost} need an area (red).`:'')+(est?` ${est} placed by estimate.`:''),lost?'err':'ok');
+}
+async function handleText(text){
+  if(!text.trim())return;
+  const loc=localParse(text);
+  if(loc&&loc.length){loadJobs(loc);return}
+  msg('Couldn\'t find the columns in those rows. Copy them from FME with the header row included (Con Note, Address, Suburb…), or paste a screenshot instead.','err');
+}
+let pending=[];
+function renderTray(){
+  const t=$('tray');t.innerHTML='';
+  pending.forEach((f,i)=>{const d=document.createElement('div');d.className='th';const im=document.createElement('img');im.alt='Screenshot '+(i+1);im.src=URL.createObjectURL(f);const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','Remove screenshot '+(i+1));x.onclick=()=>{pending.splice(i,1);renderTray()};d.append(im,x);t.append(d)});
+  const b=$('readImgs');b.hidden=!pending.length;b.textContent=`Read ${pending.length} screenshot${pending.length>1?'s':''} → sequence run`;
+}
+async function readPending(){
+  if(!pending.length)return;const imgs=pending.slice();$('readImgs').disabled=true;
+  try{
+    const pages=[];let date='';
+    for(let i=0;i<imgs.length;i++){msg(`Reading screenshot ${i+1} of ${imgs.length}…${!OCRW&&i===0?' (first time takes ~15 seconds to load the reader)':''}`,'');const r=await ocrImage(imgs[i]);pages.push(r.jobs);date=date||r.date}
+    const jobs=joinPages(pages);
+    if(!jobs.length)throw {message:'Couldn\'t find any jobs in that screenshot. Snip just the FME grid (all columns from Activity to Cubic) and try again.'};
+    pending=[];renderTray();loadJobs(jobs,{date});
+  }catch(e){msg(e.message||'Could not read the screenshot.','err')}
+  $('readImgs').disabled=false;
+}
+$('readImgs').addEventListener('click',readPending);
+async function handleFiles(files){
+  const imgs=[...files].filter(f=>f.type.startsWith('image/'));const txt=[...files].filter(f=>!f.type.startsWith('image/'));
+  if(imgs.length){pending.push(...imgs);renderTray();msg(`${pending.length} screenshot${pending.length>1?'s':''} ready. Paste more pages or hit Read.`,'ok');$('readImgs').focus();return}
+  if(txt.length){const t=await txt[0].text();handleText(t)}
+}
+$('file').addEventListener('change',e=>{handleFiles(e.target.files);e.target.value=''});
+const dz=$('drop');
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('on')}));
+dz.addEventListener('drop',e=>{if(e.dataTransfer.files.length)handleFiles(e.dataTransfer.files)});
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length){e.preventDefault();handleFiles(fs)}});
+$('readText').addEventListener('click',()=>handleText($('paste').value));
+
+// ---- Road engine: official NZ addresses + truck road network + optimiser (runs in a Web Worker) ----
+let MB=null,RT=null,mbTimer=null;
+const EN={w:null,ready:false,region:null,busy:0,seq:0,cb:{}};
+const groupPts=()=>GROUPS.map(g=>g[0]).filter(s=>s.ll);
+const routeKey=()=>[DEPOT.join(),...groupPts().map(s=>s.ll.map(v=>v.toFixed(5)).join(',')),S.home?'H':''].join('|');
+const liveRT=()=>RT&&RT.key===routeKey()?RT:null;
+function enCall(msg){return new Promise((res,rej)=>{const id=++EN.seq;EN.cb[id]={res,rej};EN.w.postMessage({...msg,id})})}
+function enStatus(t,c){const el=$('enStatus');if(el){el.textContent=t;el.className='enst '+(c||'')}}
+function startEngine(){
+  try{EN.w=new Worker('engine.js')}catch(e){enStatus('Road data unavailable in this view — using estimates.','err');return}
+  EN.w.onmessage=e=>{const m=e.data;
+    if(m.type==='progress'){if(m.label==='Drive times')enStatus(`Working out drive times… ${m.got}/${m.total}`);else enStatus(`Loading NZ road data (${REGIONS[S.region]?.label||S.region})… ${(m.got/1e6).toFixed(1)} / ${(m.total/1e6).toFixed(1)} MB`);return}
+    const cb=EN.cb[m.id];if(!cb)return;delete EN.cb[m.id];m.ok?cb.res(m):cb.rej(new Error(m.error))};
+  EN.w.onerror=()=>enStatus('Road data failed to load — using estimates.','err');
+  loadRegion();
+}
+async function loadRegion(){
+  EN.ready=false;enStatus(`Loading NZ road data (${REGIONS[S.region]?.label||S.region})…`);
+  try{const r=await enCall({cmd:'load',base:'data/',region:S.region});EN.ready=true;EN.region=S.region;
+    enStatus(`Road data ready: ${REGIONS[S.region]?.label||S.region} · ${r.addresses?(r.addresses/1000).toFixed(0)+'k addresses':''}`,'ok');
+    await geocodeAll();if(!manual&&stops.length)await optimiseRun();else scheduleRoute();
+  }catch(e){enStatus('Road data failed to load — using estimates.','err')}
+}
+async function geocodeAll(){
+  if(!EN.ready)return;const todo=stops.filter(s=>s.addr&&!s.mq);if(!todo.length)return;
+  const items=todo.map(s=>{const k=placeOf({addr:'',suburb:s.suburb})||placeOf(s);return{id:s.id,addr:unclip(s.addr),suburb:unclip(s.suburb),near:k&&LOC[k]&&S.region==='bay-of-plenty'?LOC[k]:null}});
+  const r=await enCall({cmd:'geocode',items});
+  r.res.forEach(x=>{const s=byId(x.id);if(!s)return;if(x.r){s.geo=[x.r.lat,x.r.lng];s.geoLabel=x.r.label;s.mq=x.r.q;s.city=x.r.city||''}else{s.geo=null;s.geoLabel='';s.mq='none'}locate(s)});
+}
+// Areas = towns/cities (from the matched address), used for "do this area first"
+const GEN_TOWN={'mount maunganui':'Tauranga','papamoa':'Tauranga','papamoa beach':'Tauranga','papamoa east':'Tauranga','bayfair':'Tauranga','omanu':'Tauranga','arataki':'Tauranga','tauriko':'Tauranga','the lakes':'Tauranga','pyes pa':'Tauranga','welcome bay':'Tauranga','ohauiti':'Tauranga','maungatapu':'Tauranga','gate pa':'Tauranga','greerton':'Tauranga','bethlehem':'Tauranga','otumoetai':'Tauranga','matua':'Tauranga','judea':'Tauranga','brookfield':'Tauranga','bellevue':'Tauranga','cherrywood':'Tauranga','merivale':'Tauranga','parkvale':'Tauranga','poike':'Tauranga','hairini':'Tauranga','tauranga south':'Tauranga','sulphur point':'Tauranga','ngongotaha':'Rotorua','fairy springs':'Rotorua','kawaha point':'Rotorua','koutu':'Rotorua','mangakakahi':'Rotorua','western heights':'Rotorua','pukehangi':'Rotorua','glenholme':'Rotorua','fenton park':'Rotorua','springfield':'Rotorua','victoria':'Rotorua','fordlands':'Rotorua','owhata':'Rotorua','lynmore':'Rotorua','ngapuna':'Rotorua','hillcrest':'Rotorua','holdens bay':'Rotorua','lake okareka':'Rotorua','okere falls':'Rotorua','mamaku':'Rotorua','hamurana':'Rotorua','sunnybrook':'Rotorua','nukuhau':'Taupo','acacia bay':'Taupo','wharewaka':'Taupo','hilltop':'Taupo','richmond heights':'Taupo','waipahihi':'Taupo','coastlands':'Whakatane','ohope':'Whakatane','ohope beach':'Whakatane','poroporo':'Whakatane'};
+const HUBS=[['Tauranga',-37.69,176.15],['Rotorua',-38.137,176.252],['Taupo',-38.686,176.07],['Whakatane',-37.953,176.99],['Te Puke',-37.785,176.325],['Katikati',-37.553,175.917],['Waihi',-37.39,175.84],['Whangamata',-37.205,175.87],['Whitianga',-36.835,175.70],['Thames',-37.14,175.54],['Coromandel',-36.76,175.50],['Tairua',-37.005,175.85],['Opotiki',-38.005,177.285],['Kawerau',-38.085,176.70],['Turangi',-38.99,175.81],['Tokoroa',-38.22,175.87],['Putaruru',-38.05,175.78],['Matamata',-37.81,175.775],['Te Aroha',-37.54,175.71],['Paeroa',-37.38,175.67],['Hamilton',-37.787,175.28],['Cambridge',-37.885,175.47],['Te Awamutu',-38.01,175.32],['Auckland',-36.85,174.76],['North Shore',-36.78,174.75],['Manukau',-36.99,174.88],['Whangarei',-35.725,174.32],['Pukekohe',-37.2,174.9],['Gisborne',-38.66,178.02],['Napier',-39.49,176.91],['Hastings',-39.64,176.84],['New Plymouth',-39.06,174.08],['Whanganui',-39.93,175.05],['Palmerston North',-40.355,175.61],['Levin',-40.62,175.28],['Masterton',-40.95,175.66],['Wellington',-41.29,174.78],['Lower Hutt',-41.21,174.91],['Porirua',-41.13,174.84],['Nelson',-41.27,173.28],['Blenheim',-41.51,173.96],['Greymouth',-42.45,171.21],['Christchurch',-43.53,172.63],['Ashburton',-43.9,171.75],['Timaru',-44.4,171.25],['Oamaru',-45.1,170.97],['Queenstown',-45.03,168.66],['Dunedin',-45.87,170.5],['Invercargill',-46.41,168.35]];
+function areaOf(s){
+  if(s.ll){let best=null,bd=1e9;for(const h of HUBS){const d=Math.hypot((s.ll[0]-h[1])*111,(s.ll[1]-h[2])*88);if(d<bd){bd=d;best=h[0]}}if(bd<35)return best}
+  const k=placeOf({addr:'',suburb:s.suburb})||placeOf(s);
+  if(k&&GEN_TOWN[k])return GEN_TOWN[k];
+  return s.city||(k?titleCase(k):(unclip(s.suburb)||'Other'));
+}
+function effOrder(){
+  if(S.areaMode==='any')return [];
+  if(S.areaOrder&&S.areaOrder.length)return S.areaOrder;
+  return [areaOf({ll:DEPOT,suburb:''})];
+}
+function renderAreas(){
+  const el=$('areaChips');if(!el)return;
+  const cnt={};GROUPS.forEach(g=>{const a=areaOf(g[0]);cnt[a]=(cnt[a]||0)+1});
+  const names=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+  S.areaOrder=(S.areaOrder||[]).filter(a=>cnt[a]);
+  $('areaRow').hidden=names.length<2;
+  const eo=effOrder(),auto=!(S.areaOrder&&S.areaOrder.length)&&S.areaMode!=='any';
+  el.innerHTML=names.map(a=>{const r=eo.indexOf(a);return `<button class="chip${r>=0?' on':''}" data-a="${esc(a)}" aria-pressed="${r>=0}">${r>=0?`<b>${r+1}</b>`:''}${esc(a)} <span>${cnt[a]}</span></button>`}).join('')
+    +`<button class="chip clr${auto?' sel':''}" data-mode="auto" title="Start in the depot's own town">Depot town first</button><button class="chip clr${S.areaMode==='any'?' sel':''}" data-mode="any" title="Pure shortest route">Any order</button>`;
+}
+function groupOpt(){
+  const G=GROUPS.filter(g=>g[0].ll);
+  return{G,pts:[DEPOT,...G.map(g=>g[0].ll)],opt:{start:Math.max(toMin($('fLeave').value)??510,0),
+    svc:[0,...G.map(g=>Math.min(25,8+3*(g.length-1)+Math.max(0,g.reduce((a,x)=>a+(+x.qty||0),0)-3)))],
+    type:['D',...G.map(g=>g.every(x=>x.type==='P')?'P':'D')],
+    due:[null,...G.map(g=>{const d=g.map(dueOf).filter(v=>v!=null);return d.length?Math.min(...d):null})],
+    home:S.home,dueAware:S.due,pickLast:S.pick,
+    rank:effOrder().length?[0,...G.map(g=>{const eo=effOrder(),r=eo.indexOf(areaOf(g[0]));return r>=0?r:eo.length})]:null}};
+}
+function setRT(r,G){
+  const geom=r.geom.map(p=>[p[0]/1e6,p[1]/1e6]);
+  RT={key:routeKey(),geom,back:(r.back||[]).map(p=>[p[0]/1e6,p[1]/1e6]),km:r.legM.reduce((a,b)=>a+b,0)/1000,legMin:r.legSec.map(s=>s/60),mins:r.legSec.reduce((a,b)=>a+b,0)/60};
+}
+let optBusy=false,optAgain=false;
+const runSig=()=>stops.map(s=>s.id+':'+(s.ll?s.ll.join(','):'')).join('|')+'|'+JSON.stringify([effOrder(),S.due,S.pick,S.home,DEPOT,$('fLeave').value]);
+async function optimiseRun(){
+  if(!EN.ready)return false;
+  if(optBusy){optAgain=true;return false}
+  optBusy=true;
+  try{
+    buildGroups();const {G,pts,opt}=groupOpt();if(!G.length)return false;
+    const sig=runSig();
+    enStatus(`Optimising ${G.length} stops on real roads…`);
+    const r=await enCall({cmd:'optimise',pts,opt});
+    if(sig!==runSig()){optAgain=true;return false}   // sheet or settings changed meanwhile: redo with the new ones
+    const lost=GROUPS.filter(g=>!g[0].ll).flat();
+    seq=[...r.order.map(i=>G[i-1]).flat(),...lost].map(s=>s.id);manual=false;buildGroups();setRT(r,G);
+    let msgT=`Optimised on real roads: ${G.length} stops · ${RT.km.toFixed(0)} km · ${hm(RT.mins)} driving`;
+    if(r.alt){const a=r.alt;msgT+=S.due?` · ${r.late} late. Ignoring windows: ${a.km.toFixed(0)} km, ${a.late} late`:` · ${r.late} late. Using windows: ${a.km.toFixed(0)} km, ${a.late} late`}
+    enStatus(msgT,'ok');
+    view=null;render();return true;
+  }catch(e){enStatus('Optimiser error — using estimate order.','err');return false}
+  finally{optBusy=false;if(optAgain){optAgain=false;setTimeout(()=>{geocodeAll().then(()=>optimiseRun())},0)}}
+}
+async function fetchRoute(){
+  if(!EN.ready||optBusy||liveRT())return;buildGroups();const {G,pts}=groupOpt();if(!G.length)return;
+  const key=routeKey();
+  try{const r=await enCall({cmd:'legs',pts,order:G.map((_,i)=>i+1),home:S.home});if(routeKey()!==key)return;setRT(r,G);view=null;render()}catch(e){}
+}
+function scheduleRoute(){clearTimeout(mbTimer);if(EN.ready)mbTimer=setTimeout(fetchRoute,250)}
+
+// ---- Outputs ----
+const runTitle=()=>($('fRun').value||'Run')+($('fDriver').value?' · '+$('fDriver').value:'');
+function fmtDate(v){if(!v)return'';const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
+$('copyOrder').addEventListener('click',async()=>{
+  const t=ordered().map(s=>`${stopNo(s.id)}\t${s.job}\t${s.customer}`).join('\n');
+  try{await navigator.clipboard.writeText(t);msg('Job order copied — paste into FME or a message.','ok','outStatus')}catch(e){msg('Copy was blocked by the browser.','err','outStatus')}
+});
+let dl=null;
+async function offer(filename,data){
+  const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
+  const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  msg('Downloaded '+filename,'ok','outStatus');
+}
+$('csvBtn').addEventListener('click',()=>{
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['Stop','Load order','Type','Job','Receiver','Client','Address','Suburb','Qty','Cube','Due','Notes'],...ordered().map(s=>[stopNo(s.id),GROUPS.length-stopNo(s.id)+1,s.type,s.job,s.customer,s.client,s.addr,s.suburb,s.qty||'',s.cube||'',s.due,s.notes])];
+  offer(`${runTitle().replace(/[^\w ]+/g,'').trim()} ${$('fDate').value}.csv`,rows.map(r=>r.map(q).join(',')).join('\r\n'));
+});
+function svgToPng(svg,W,H,k=1){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=W*k;c.height=H*k;c.getContext('2d').drawImage(im,0,0,W*k,H*k);res(c.toDataURL('image/png'))};im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+function qrPng(text){try{if(!window.QRCode)return null;const d=document.createElement('div');new QRCode(d,{text,width:360,height:360,correctLevel:QRCode.CorrectLevel.L});const c=d.querySelector('canvas');return c?c.toDataURL('image/png'):null}catch(e){return null}}
+async function makePdf(){
+  const J=window.jspdf;if(!J||!J.jsPDF){msg('PDF tools still loading — try again in a second.','err','outStatus');return}
+  const list=ordered();if(!list.length){msg('No stops to print.','err','outStatus');return}
+  const doc=new J.jsPDF({unit:'mm',format:'a4'}),W=210,BL=[11,42,91],LM=[164,210,51];
+  const cube=list.reduce((a,s)=>a+(+s.cube||0),0),cap=S.cap[$('fClass').value]||20;
+  const head=(sub)=>{doc.setFillColor(...BL);doc.rect(0,0,W,26,'F');doc.setFillColor(...LM);doc.rect(0,26,W,2,'F');
+    doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(($('fRun').value||'Run sheet').slice(0,40),12,12);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text([`Driver: ${$('fDriver').value||'—'}`,`Truck: ${$('fTruck').value||'—'}  (Class ${$('fClass').value})`].join('     '),12,20);
+    doc.text(fmtDate($('fDate').value),W-12,12,{align:'right'});
+    const qtyT=list.reduce((a,s)=>a+(+s.qty||0),0),nd=list.filter(s=>s.type==='D').length;
+    doc.text(`${GROUPS.length} stops · ${nd} del · ${list.length-nd} pick-up · `+(cube?`${Math.round(cube*10)/10} cube (${Math.round(cube/cap*100)}% full)`:`${qtyT} items`)+` · ~${Math.round(totalKm(list))} km`,W-12,20,{align:'right'});
+    if(sub){doc.setTextColor(...BL);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(sub,12,36)}};
+  head('');
+  msg('Building PDF…','','outStatus');
+  const n=GROUPS.length,zone=k=>k/n<1/3?'NOSE':k/n<2/3?'MIDDLE':'DOOR';
+  doc.setTextColor(...BL);doc.setFont('helvetica','bold');doc.setFontSize(11);
+  const P=schedule(list);
+  const brks=P.ev.filter(e=>e.k==='break').map(e=>`${e.len} min ${fromMin(e.t)} (${e.where.replace('after stop ','after ')})`);
+  doc.setFillColor(238,246,218);doc.roundedRect(8,31,194,15,2,2,'F');
+  doc.setFontSize(10.5);doc.text(`DAY PLAN   Start ${fromMin(toMin($('fStart').value)??420)}${S.pre?' (PRE-LOADED)':''}  >  Leave ${fromMin(P.ev[1].t)}  >  Back at depot ~${fromMin(P.back)}   (work day ${hm(P.work)})`,11,37);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Breaks: '+(brks.join('  |  ')||'none needed'),11,42.5,{maxWidth:188});
+  doc.setFont('helvetica','bold');doc.setFontSize(9.5);
+  doc.text('SCAN in STOP order.  LOAD in LOAD order: Load 1 in first at the nose, Stop 1 in last at the door.   * = after time due',10,51);
+  const body=[];
+  P.ev.forEach(e=>{
+    if(e.k==='stop'){const i=e.n-1,g=e.g,R=g.length,sp=o=>R>1?{content:o,rowSpan:R}:o;const late=g.some(x=>dueOf(x)!=null&&e.t>dueOf(x));
+      g.forEach((s,j)=>{const nt=(s.notes||'').replace(/;?\s*collection arranged[^;]*/ig,'').trim();const own=[s.type,s.job,s.customer+(nt?'\n'+nt:'')];
+        if(j===0)body.push([sp(i+1),sp(n-i),sp(zone(n-i-1)),...own,sp(s.addr+(R>1?`\n(${R} jobs)`:'')),sp(s.suburb||(s.place?titleCase(s.place):'')),s.qty||'',sp(fromMin(e.t)+(late?'*':'')),'']);
+        else body.push([...own,s.qty||'','']);})}
+    else if(e.k==='break'&&body.length)body.push([{content:`30-MIN BREAK   ${fromMin(e.t)} - ${fromMin(e.t+e.len)}`,colSpan:11,styles:{fillColor:LM,textColor:BL,fontStyle:'bold',halign:'center',fontSize:10}}]);
+    else if(e.k==='back')body.push([{content:`BACK AT DEPOT  ~${fromMin(e.t)}`,colSpan:11,styles:{fillColor:BL,textColor:255,fontStyle:'bold',halign:'center',fontSize:10}}]);
+  });
+  list.filter(s=>!s.ll).forEach(s=>{const i=list.indexOf(s);body.push([i+1,n-i,zone(n-i-1),s.type,s.job,s.customer,s.addr,s.suburb,s.qty||'','',''])});
+  doc.autoTable({startY:54,margin:{left:8,right:8},head:[['Stop','Load','Zone','D/P','Con note','Name','Address','Suburb','Qty','ETA','Tick']],
+    body,
+    styles:{fontSize:9.5,cellPadding:1.4,valign:'middle',lineColor:[190,198,212],lineWidth:.25,overflow:'linebreak'},headStyles:{fillColor:BL,textColor:255,fontSize:9,cellPadding:1.6},alternateRowStyles:{fillColor:[244,247,251]},
+    columnStyles:{0:{fontStyle:'bold',fontSize:15,halign:'center',cellWidth:13,textColor:BL},1:{fontStyle:'bold',fontSize:11,halign:'center',cellWidth:13},2:{cellWidth:16,fontStyle:'bold',fontSize:7.5,halign:'center'},3:{halign:'center',cellWidth:10,fontStyle:'bold'},4:{cellWidth:24,fontSize:8.5},7:{cellWidth:24,fontSize:9},8:{halign:'center',cellWidth:10},9:{cellWidth:14,halign:'center'},10:{cellWidth:11}},
+    didParseCell:d=>{if(d.row.raw.length===1)return;if(d.section==='body'&&d.column.index===2){const z=d.cell.raw&&d.cell.raw.content!=null?d.cell.raw.content:d.cell.raw;d.cell.styles.fillColor=z==='NOSE'?BL:z==='MIDDLE'?[61,111,209]:LM;d.cell.styles.textColor=z==='DOOR'?BL:255}if(d.section==='body'&&d.column.index===3&&d.cell.raw==='P'){d.cell.styles.fillColor=LM;d.cell.styles.textColor=BL}},
+    didDrawCell:d=>{if(d.section==='body'&&d.column.index===10&&d.row.raw.length>1&&!(d.cell.raw&&d.cell.raw.colSpan)){doc.setDrawColor(...BL);doc.setLineWidth(.4);doc.rect(d.cell.x+3.5,d.cell.y+d.cell.height/2-2.5,5,5)}}});
+  // Route map: fill the space left under the table; if there isn't enough, give it its own page
+  {
+    let y=doc.lastAutoTable.finalY+7;const wantQR=$('optExtras').checked;
+    let avail=282-y-(wantQR?34:0);
+    if(avail<75){doc.addPage();head('');y=34;avail=282-y-(wantQR?34:0)}
+    const mh=Math.min(avail-6,200),mw=190;
+    doc.setTextColor(...BL);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('ROUTE MAP',10,y);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Numbers = stop order · purple dashes = back to depot',40,y);
+    const keep=view;view=null;fitView();try{await ensureRoads(view)}catch(e){}
+    const PW=820,PH=Math.round(PW*mh/mw);   // drawn at ~page size so stop numbers stay readable, rendered 2.5x for sharpness
+    try{const png=await svgToPng(mapSVG(PW,PH,PAL_L,true),PW,PH,2.5);doc.addImage(png,'PNG',10,y+3,mw,mh);doc.setDrawColor(...BL);doc.setLineWidth(.4);doc.rect(10,y+3,mw,mh)}catch(e){}
+    view=keep;
+    if(wantQR){let qy=y+3+mh+4,qx=10;doc.setFontSize(9);
+      gmLegs().forEach((l,i)=>{const q=qrPng(l.url);if(!q)return;if(qx>165){qx=10;qy+=30}if(qy>262){doc.addPage();head('');qy=34;qx=10}doc.addImage(q,'PNG',qx,qy,24,24);doc.setFont('helvetica','bold');doc.text(`${i+1}. ${l.label}`,qx+26,qy+9);doc.setFont('helvetica','normal');doc.text('Google Maps',qx+26,qy+14);qx+=47});}
+  }
+  const pages=doc.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8);doc.setTextColor(120);doc.setFont('helvetica','normal');doc.text(`Fliway Tauranga · ${runTitle()} · page ${p}/${pages}`,W/2,290,{align:'center'})}
+  offer(`${runTitle().replace(/[^\w ]+/g,'').trim()} ${$('fDate').value}.pdf`,doc.output('blob'));
+}
+$('pdfBtn').addEventListener('click',makePdf);$('pdfTop').addEventListener('click',()=>{makePdf().then(()=>{const o=$('outStatus').textContent;if(o)msg(o,'ok')})});
+$('extras').addEventListener('toggle',()=>{if($('extras').open){view=null;drawMap();drawTruck()}});
+
+// ---- Save / restore ----
+function save(){store.set('fly-seq5',{stops,seq,nid,S,f:{run:$('fRun').value,driver:$('fDriver').value,truck:$('fTruck').value,cls:$('fClass').value,date:$('fDate').value}})}
+const t=new Date(),today=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+const SAMPLE=[];
+const saved=store.get('fly-seq5');
+if(saved&&saved.stops&&saved.stops.length){
+  stops=saved.stops;seq=saved.seq;nid=saved.nid||stops.length+1;Object.assign(S,saved.S||{});S.depot='fliway tauranga';if(S.dueV!==2){S.due=true;S.dueV=2}if(!S.areaOrder)S.areaOrder=[];stops.forEach(s=>{s.geo=null;s.geoLabel='';s.mq=null});
+  const f=saved.f||{};$('fRun').value=f.run||'';$('fDriver').value=f.driver||'';$('fTruck').value=f.truck||'';$('fClass').value=f.cls||'2';$('fDate').value=f.date||today;
+  $('sampleNote').hidden=true;stops.forEach(locate);
+} else {
+  stops=[];$('fDate').value=today;$('sampleNote').hidden=true;
+}
+$('optPick').checked=S.pick;$('optHome').checked=S.home;$('optDue').checked=!!S.due;$('fLeave').value=S.leave||'08:30';$('fStart').value=S.start||'07:00';$('optPre').checked=!!S.pre;syncPre();
+[...$('segDir').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===S.dir));
+['1','2','4'].forEach(k=>$('cap'+k).value=S.cap[k]);
+if(saved&&saved.seq&&saved.seq.length)render();else sequence();
+// ---- branch region + depot ----
+$('fRegion').innerHTML=Object.entries(REGIONS).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
+$('fRegion').value=S.region;$('fDepotAddr').value=S.depotAddr;
+function applyDepot(ll,q){DEPOT=ll;LOC['fliway tauranga']=DEPOT;DEPOT_Q=q;RT=null;view=null}
+if(S.depotLL)applyDepot(S.depotLL,S.depotQ||DEPOT_Q);
+$('fRegion').addEventListener('change',e=>{S.region=e.target.value;stops.forEach(s=>{s.mq=null;s.geo=null});save();loadRegion()});
+$('fDepotAddr').addEventListener('change',async e=>{
+  const v=e.target.value.trim();S.depotAddr=v;
+  if(/^fliway tauranga/i.test(v)||!v){S.depotLL=null;S.depotQ=null;applyDepot([-37.7535,176.0992],"Matakokiri Drive, Tauriko, Tauranga 3110, New Zealand");save();markDirty();render();return}
+  if(!EN.ready){msg('Road data still loading — re-enter the depot address in a moment.','err');return}
+  const r=await enCall({cmd:'geocode',items:[{id:0,addr:v,suburb:''}]});const g=r.res[0].r;
+  if(!g){msg('Couldn\'t find that depot address — include the street number, e.g. "12 Example Road, Suburb".','err');return}
+  S.depotLL=[g.lat,g.lng];S.depotQ=g.label+', New Zealand';applyDepot(S.depotLL,S.depotQ);save();msg('Depot set: '+g.label,'ok');markDirty();render();
+});
+startEngine();
+
+}
+</script>
+</body>
+</html>

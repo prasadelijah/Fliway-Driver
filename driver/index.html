@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Driver Run</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* VOICE: a music player for the day's run, nothing extra
+   IDEA: Spotify's now-playing screen: the stop is the track, the route map is the cover art
+   PICTURE: square route map with the leg into this stop lit up
+   COLOUR and TYPE: Fliway dark blue + lime; system sans, heavy titles
+   LAYOUT: thin top bar, cover map, title block, transport controls; run list as a sheet */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fa,#07122a);--card:light-dark(#fff,#0f1f3d);--ink:light-dark(#0b1a33,#eef3fb);--mute:light-dark(#5b6880,#9fb0cc);--line:light-dark(#dde3ec,#22365a);--blue:#0b2a5b;--lime:#a4d233;--red:light-dark(#c62828,#ff7b72)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,a{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar .t{flex:1}
+.bar .run{font-size:14px;color:var(--mute);font-weight:600}
+.bar .pos{font-size:18px;font-weight:800}
+.runbtn{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.prog{height:6px;border-radius:99px;background:var(--line);margin:10px 0 14px;overflow:hidden}.prog i{display:block;height:100%;background:var(--lime);width:0;transition:width .3s}
+.cover{position:relative;aspect-ratio:1/1;max-height:46dvh;width:100%;border-radius:20px;overflow:hidden;background:light-dark(#e3e6df,#111c30);box-shadow:0 10px 30px #0b2a5b26}
+.cover #lmap{position:absolute;inset:0}
+.pin{display:grid;place-items:center;border-radius:50%;font-weight:900;color:#fff;background:#0b2a5b;border:2px solid #fff;box-shadow:0 2px 6px #0006;font-size:12px}
+.pin.dn{background:#8a96aa}.pin.p{background:#a4d233;color:#0b2a5b}
+.pin.cur{background:#a4d233;color:#0b2a5b;font-size:18px;border:3px solid #0b2a5b;box-shadow:0 0 0 6px #a4d23366,0 4px 12px #0007}
+.pin.dep{border-radius:6px;background:#a4d233;color:#0b2a5b;border-color:#0b2a5b}
+.leaflet-container{font:inherit}.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:22px}
+.cover,.wmap{touch-action:none}.leaflet-control-attribution{font-size:10px!important}
+.info{padding:16px 2px 4px}
+.addr{font-size:28px;font-weight:850;line-height:1.1;letter-spacing:-.3px}
+.meta{font-size:16px;color:var(--mute);margin-top:6px}.meta b{color:var(--ink)}.late{color:var(--red);font-weight:700}
+.jobs{margin-top:10px;font-size:15px;display:grid;gap:4px}
+.jobs div{display:flex;gap:8px;align-items:baseline}
+.tag{flex:none;font-size:11px;font-weight:800;padding:2px 6px;border-radius:5px;background:var(--blue);color:#fff}.tag.p{background:var(--lime);color:var(--blue)}
+.jobs .c{color:var(--mute);font-size:13px}
+.brk{margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--lime) 30%,transparent);font-weight:700;font-size:15px}
+.ctrl{margin-top:auto;padding-top:18px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.ctrl .side{height:68px;border-radius:18px;border:0;background:var(--card);font-weight:800;font-size:18px;box-shadow:0 2px 10px #0b2a5b1a}
+.ctrl .side:disabled{opacity:.3}
+.nav{width:104px;height:104px;border-radius:50%;background:var(--lime);color:var(--blue);display:grid;place-items:center;text-decoration:none;font-weight:900;font-size:15px;box-shadow:0 10px 26px #a4d23377}
+.nav svg{width:40px;height:40px;margin-bottom:-8px}
+.sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:2000}
+.sheet[hidden]{display:none}
+.sheet .in{background:var(--bg);width:100%;max-width:520px;max-height:85dvh;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.sheet h2{margin:0 0 4px;font-size:20px}.sheet .sub{color:var(--mute);font-size:14px;margin-bottom:10px}
+.sheet .scroll{overflow:auto;-webkit-overflow-scrolling:touch}
+.sheet h3{margin:16px 0 8px;font-size:15px;color:var(--mute);text-transform:none}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sum div{background:var(--card);border-radius:12px;padding:10px;text-align:center}
+.sum b{display:block;font-size:22px;font-weight:900}.sum span{font-size:12px;color:var(--mute)}
+.sum .wide{grid-column:1/-1;text-align:left;font-size:15px}.sum .wide b{display:inline;font-size:15px}
+.wmap{position:relative;height:320px;border-radius:16px;overflow:hidden;background:light-dark(#e3e6df,#111c30)}.wmap #wmap{position:absolute;inset:0}
+.sheet ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sheet li button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-radius:12px;background:var(--card);cursor:pointer}
+.sheet li.cur button{outline:3px solid var(--lime)}
+.sheet li.d button{opacity:.5}
+.sheet .n{font-weight:900;font-size:20px;text-align:center}.sheet .a{font-weight:700}.sheet .s{font-size:13px;color:var(--mute)}.sheet .e{font-weight:700;font-size:15px}
+.sheet .close{margin-top:10px;min-height:50px;border-radius:14px;border:0;background:var(--blue);color:#fff;font-weight:800}
+.empty{padding:60px 20px;text-align:center;color:var(--mute)}
+</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div class="app">
+  <div class="bar"><div class="t"><div class="run" id="run"></div><div class="pos" id="pos">Loading…</div></div><button class="runbtn" id="runBtn" aria-label="View the whole run">Run ☰</button></div>
+  <div class="prog" aria-hidden="true"><i id="bar"></i></div>
+  <div id="main"></div>
+  <div class="ctrl" id="ctrl" hidden>
+    <button class="side" id="prev" aria-label="Previous stop">◀ Back</button>
+    <a class="nav" id="nav" target="_blank" rel="noopener" aria-label="Navigate to this stop"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z"/></svg>GO</a>
+    <button class="side" id="next" aria-label="Next stop">Next ▶</button>
+  </div>
+</div>
+<div class="sheet" id="sheet" hidden><div class="in"><div class="scroll"><h2 id="shT">The run</h2><div class="sum" id="shSum"></div><h3>Stops</h3><ol id="shL"></ol><h3>Whole route</h3><div class="wmap"><div id="wmap" role="img" aria-label="Map of the whole route"></div></div></div><button class="close" id="shC">Close</button></div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let R=null,cur=0,done={},order=[],view='stop',KEY='';
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+async function decode(h){
+  const b64=h.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(b64+'==='.slice((b64.length+3)%4));
+  const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(ds).text());
+}
+const navUrl=s=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(s.lat!=null?s.lat+','+s.lng:[s.a,s.b,'New Zealand'].filter(Boolean).join(', '));
+const saveState=()=>store.set(KEY,{cur});
+
+function header(){
+  const n=order.length;
+  $('run').textContent=[R.run,R.truck,R.date].filter(Boolean).join(' · ');
+  $('pos').textContent=cur>=n?'Run complete':`Stop ${cur+1} of ${n}`;
+  $('bar').style.width=(n?Math.min(cur,n)/n*100:0)+'%';
+}
+function stopView(i){
+  const s=R.stops[order[i]],brk=(R.brk||[]).find(x=>x[1]===s.n);
+  const nD=s.j.filter(j=>j[0]==='D').length,nP=s.j.length-nD;
+  return `<div class="cover"><div id="lmap" role="img" aria-label="Route map with this stop highlighted"></div></div>
+  <div class="info">
+    <div class="addr">${esc(s.a)}</div>
+    <div class="meta">${esc(s.b||'')}${s.b?' · ':''}ETA <b>${esc(s.eta)}</b>${s.due?` · due ${esc(s.due)}`:''}${s.late?' <span class="late">late</span>':''}</div>
+    <div class="jobs">${s.j.map(j=>`<div><span class="tag${j[0]==='P'?' p':''}">${j[0]==='P'?'PICK UP':'DELIVER'}</span><span>${esc(j[2]||'')}${j[3]>1?` · ${j[3]} items`:''} <span class="c">${esc(j[1])}${j[4]?' · '+esc(j[4]):''}</span></span></div>`).join('')}</div>
+    ${brk?`<div class="brk">☕ 30-min break after this stop (~${esc(brk[0])})</div>`:''}
+  </div>`;
+}
+function endView(){return `<div class="empty"><div style="font-size:48px">✓</div><div class="addr" style="color:var(--ink)">Run complete</div><p>Head back to the depot (about ${esc(R.back||'')}).</p></div>`}
+let WMAP=null;
+function sheet(){
+  $('shT').textContent=[R.run,R.truck].filter(Boolean).join(' · ')||'The run';
+  const jobs=R.stops.flatMap(s=>s.j),nD=jobs.filter(j=>j[0]==='D').length,nP=jobs.length-nD,items=jobs.reduce((a,j)=>a+(+j[3]||0),0);
+  $('shSum').innerHTML=`<div><b>${R.stops.length}</b><span>stops</span></div><div><b>${nD}</b><span>deliveries</span></div><div><b>${nP}</b><span>pickups</span></div>
+    <div><b>${items}</b><span>items</span></div><div><b>${R.cube?R.cube:'–'}</b><span>cube</span></div><div><b>${R.km||'–'}</b><span>km</span></div>
+    <div class="wide">Start <b>${esc(R.start||'')}</b>${R.pre?' (pre-loaded)':''} · leave <b>${esc(R.leave||'')}</b>${(R.brk||[]).map(x=>` · 30-min break <b>~${esc(x[0])}</b> after stop ${x[1]}`).join('')} · back <b>~${esc(R.back||'')}</b>${jobs.length!==R.stops.length?` · ${jobs.length} jobs at ${R.stops.length} stops`:''}</div>`;
+  $('shL').innerHTML=order.map((k,i)=>{const s=R.stops[k];return `<li class="${i===cur?'cur':''} ${i<cur?'d':''}"><button data-go="${i}"><span class="n">${s.n}</span><span><span class="a">${esc(s.a)}</span><br><span class="s">${esc(s.b||'')} · ${s.j.length} job${s.j.length>1?'s':''}</span></span><span class="e">${esc(s.eta)}</span></button></li>`}).join('');
+  $('sheet').hidden=false;document.querySelector('.sheet .scroll').scrollTop=0;
+  setTimeout(drawWhole,30);
+}
+function drawWhole(){
+  const el=document.getElementById('wmap');if(!el||!window.L)return;if(WMAP){WMAP.remove();WMAP=null}
+  WMAP=L.map(el,{zoomControl:true,dragging:true,touchZoom:true,doubleClickZoom:true,scrollWheelZoom:true});WMAP.attributionControl.setPrefix(false);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(WMAP);
+  if(ROUTE)L.polyline(ROUTE,{color:'#1d4ed8',weight:4,opacity:.8}).addTo(WMAP);
+  const pts=[];if(R.dep){L.marker(R.dep,{icon:pin('dep','D',24),interactive:false}).addTo(WMAP);pts.push(R.dep)}
+  R.stops.forEach((x,i)=>{if(x.lat==null)return;const k=order.indexOf(i),isP=x.j.every(j=>j[0]==='P');L.marker([x.lat,x.lng],{icon:pin(k===cur?'cur':k<cur?'dn':isP?'p':'',x.n,k===cur?34:24),zIndexOffset:k===cur?1000:0,interactive:false}).addTo(WMAP);pts.push([x.lat,x.lng])});
+  if(pts.length>1)WMAP.fitBounds(pts,{padding:[24,24]});else if(pts.length)WMAP.setView(pts[0],13);
+}
+$('runBtn').onclick=sheet;$('shC').onclick=()=>{$('sheet').hidden=true};
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('sheet').hidden=true;const b=e.target.closest('[data-go]');if(b){cur=+b.dataset.go;$('sheet').hidden=true;saveState();render()}});
+function go(d){cur=Math.max(0,Math.min(order.length,cur+d));saveState();render();scrollTo(0,0)}
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+// swipe left/right on the cover = next/back
+{let x0=null;document.addEventListener('touchstart',e=>{if(e.target.closest('.cover'))return;x0=e.touches[0].clientX},{passive:true});document.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>70)go(dx<0?1:-1)},{passive:true})}
+// ---------- the "album art": route map with this stop highlighted ----------
+function decodePoly(str){const pts=[];let i=0,lat=0,lng=0;while(i<str.length){let b,sh=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);lat+=r&1?~(r>>1):r>>1;sh=0;r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);lng+=r&1?~(r>>1):r>>1;pts.push([lat/1e5,lng/1e5])}return pts}
+let MAP=null,LAY=null,ROUTE=null,LEGIX=null;
+function legIndex(){ // index in the route line nearest each stop, walking forward
+  if(!ROUTE)return null;const ix=[];let from=0;
+  R.stops.forEach(s=>{if(s.lat==null){ix.push(from);return}let bi=from,bd=1e9;for(let k=from;k<ROUTE.length;k++){const d=(ROUTE[k][0]-s.lat)**2+(ROUTE[k][1]-s.lng)**2;if(d<bd){bd=d;bi=k}}ix.push(bi);from=bi});
+  return ix;
+}
+function pin(cls,txt,size){return L.divIcon({className:'',html:`<div class="pin ${cls}" style="width:${size}px;height:${size}px">${txt}</div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]})}
+function drawArt(fitAll){
+  const el=document.getElementById('lmap');if(!el)return;
+  if(!window.L){el.innerHTML='<div style="display:grid;place-items:center;height:100%;color:var(--mute)">Map unavailable offline</div>';return}
+  if(MAP){MAP.remove();MAP=null}
+  MAP=L.map(el,{zoomControl:true,attributionControl:true,dragging:true,touchZoom:true,doubleClickZoom:true,scrollWheelZoom:true,tap:true});MAP.attributionControl.setPrefix(false);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MAP);
+  const k=order[cur],s=R.stops[k];
+  const doneSet=new Set(order.slice(0,cur));
+  if(ROUTE){
+    L.polyline(ROUTE,{color:'#1d4ed8',weight:4,opacity:.45}).addTo(MAP);
+    if(LEGIX&&order.every((v,i)=>v===i)){const ci=R.stops.indexOf(s),a=ci>0?LEGIX[ci-1]:0,b=LEGIX[ci];
+      if(b>a){L.polyline(ROUTE.slice(a,b+1),{color:'#ffffff',weight:10,opacity:.9}).addTo(MAP);L.polyline(ROUTE.slice(a,b+1),{color:'#0b2a5b',weight:6}).addTo(MAP)}}
+  }
+  if(R.dep)L.marker(R.dep,{icon:pin('dep','D',24),interactive:false}).addTo(MAP);
+  R.stops.forEach((x,i)=>{if(x.lat==null||i===k)return;const isP=x.j.every(j=>j[0]==='P');L.marker([x.lat,x.lng],{icon:pin(doneSet.has(i)?'dn':isP?'p':'',x.n,24),interactive:false}).addTo(MAP)});
+  if(s.lat!=null)L.marker([s.lat,s.lng],{icon:pin('cur',s.n,42),zIndexOffset:1000,interactive:false}).addTo(MAP);
+  // frame: the leg into this stop (previous stop -> this stop), or the whole run
+  const prevS=cur>0?R.stops[order[cur-1]]:null,pts=[];
+  if(fitAll||s.lat==null){R.stops.forEach(x=>{if(x.lat!=null)pts.push([x.lat,x.lng])});if(R.dep)pts.push(R.dep)}
+  else{pts.push([s.lat,s.lng]);if(prevS&&prevS.lat!=null)pts.push([prevS.lat,prevS.lng]);else if(R.dep)pts.push(R.dep)}
+  if(pts.length===1)MAP.setView(pts[0],15);else MAP.fitBounds(pts,{padding:[36,36],maxZoom:16});
+}
+function render(){
+  header();
+  if(cur>=order.length){$('main').innerHTML=endView();$('ctrl').hidden=false;$('prev').disabled=false;$('next').disabled=true;$('nav').href=R.dep?navUrl({lat:R.dep[0],lng:R.dep[1]}):'#';return}
+  $('main').innerHTML=stopView(cur);$('ctrl').hidden=false;
+  $('prev').disabled=cur===0;$('next').disabled=false;$('next').textContent=cur===order.length-1?'Finish ▶':'Next ▶';
+  $('nav').href=navUrl(R.stops[order[cur]]);
+  setTimeout(()=>drawArt(false),0);
+}
+(async()=>{
+  const h=location.hash.replace(/^#/,'');
+  if(!h){$('main').innerHTML='<div class="empty">No run in this link. Ask your dispatcher to send it again.</div>';return}
+  try{R=await decode(h)}catch(e){$('main').innerHTML='<div class="empty">This run link looks damaged. Ask your dispatcher to send it again.</div>';return}
+  KEY='run:'+h.slice(0,40)+h.length;
+  const st=store.get(KEY);order=R.stops.map((_,i)=>i);
+  if(st&&typeof st.cur==='number')cur=Math.min(st.cur,order.length)
+  if(R.rt){try{ROUTE=decodePoly(R.rt);LEGIX=legIndex()}catch(e){ROUTE=null}}
+  document.title=(R.run||'Run')+' · Driver';render();
+})();
+}
+</script>
+</body>
+</html>

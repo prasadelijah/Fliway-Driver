@@ -1,0 +1,147 @@
+{
+ "source": "new-zealand-261206.osm.pbf",
+ "built": "2026-12-08",
+ "licence": "Map data \u00a9 OpenStreetMap contributors, ODbL",
+ "regions": {
+  "northland-auckland": {
+   "label": "Northland + Auckland",
+   "bbox": [
+    -37.65,
+    -34.3,
+    172.5,
+    175.95
+   ],
+   "nodes": 219152,
+   "edges": 454623,
+   "addresses": 841122,
+   "graphBytes": 11254520,
+   "addrBytes": 13988368
+  },
+  "waikato": {
+   "label": "Waikato + Hamilton",
+   "bbox": [
+    -39.25,
+    -36.7,
+    174.5,
+    176.45
+   ],
+   "nodes": 247679,
+   "edges": 513445,
+   "addresses": 971891,
+   "graphBytes": 12685596,
+   "addrBytes": 16161216
+  },
+  "bay-of-plenty": {
+   "label": "Bay of Plenty, Coromandel, Rotorua, Taup\u014d",
+   "bbox": [
+    -39.4,
+    -36.45,
+    175.25,
+    177.95
+   ],
+   "nodes": 83227,
+   "edges": 175075,
+   "addresses": 356579,
+   "graphBytes": 4542164,
+   "addrBytes": 5934756
+  },
+  "hawkes-bay-gisborne": {
+   "label": "Hawke's Bay + Gisborne",
+   "bbox": [
+    -40.65,
+    -37.4,
+    175.75,
+    178.65
+   ],
+   "nodes": 77873,
+   "edges": 164314,
+   "addresses": 313182,
+   "graphBytes": 4331040,
+   "addrBytes": 5223776
+  },
+  "taranaki-manawatu": {
+   "label": "Taranaki + Manawat\u016b-Whanganui",
+   "bbox": [
+    -40.75,
+    -38.45,
+    173.6,
+    176.45
+   ],
+   "nodes": 44651,
+   "edges": 97929,
+   "addresses": 221752,
+   "graphBytes": 2661868,
+   "addrBytes": 3703080
+  },
+  "wellington": {
+   "label": "Wellington + Wairarapa",
+   "bbox": [
+    -41.7,
+    -39.8,
+    174.5,
+    176.6
+   ],
+   "nodes": 67953,
+   "edges": 144033,
+   "addresses": 351209,
+   "graphBytes": 3640884,
+   "addrBytes": 5850980
+  },
+  "nelson-marlborough": {
+   "label": "Nelson, Tasman, Marlborough",
+   "bbox": [
+    -42.65,
+    -40.4,
+    171.8,
+    174.5
+   ],
+   "nodes": 25215,
+   "edges": 53681,
+   "addresses": 88843,
+   "graphBytes": 1424332,
+   "addrBytes": 1493108
+  },
+  "west-coast": {
+   "label": "West Coast",
+   "bbox": [
+    -44.25,
+    -40.7,
+    167.8,
+    172.6
+   ],
+   "nodes": 59797,
+   "edges": 129260,
+   "addresses": 174673,
+   "graphBytes": 3197656,
+   "addrBytes": 2936836
+  },
+  "canterbury": {
+   "label": "Canterbury",
+   "bbox": [
+    -44.85,
+    -42.2,
+    170.0,
+    174.1
+   ],
+   "nodes": 99001,
+   "edges": 212373,
+   "addresses": 363576,
+   "graphBytes": 5231076,
+   "addrBytes": 6111356
+  },
+  "otago-southland": {
+   "label": "Otago + Southland",
+   "bbox": [
+    -47.4,
+    -43.95,
+    166.3,
+    171.4
+   ],
+   "nodes": 59766,
+   "edges": 134137,
+   "addresses": 231455,
+   "graphBytes": 3493128,
+   "addrBytes": 3969348
+  }
+ }
+}
