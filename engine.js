@@ -84,6 +84,26 @@ function fixSuburb(sub) {
   for (const k of LOCS.keys()) { const d = lev(q, k); if (d < bd) { bd = d; best = k } }
   return bd <= lim ? best : sub;
 }
+// A town/suburb name ("Matarangi") or a street with no number ("Matarangi Drive") -> a point
+function placeOne(q) {
+  if (!A || !q) return null;
+  const t = norm(q).replace(/,?\s*new zealand$/, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return null;
+  const tc = s => s.replace(/\b\w/g, c => c.toUpperCase());
+  const loc = norm(fixSuburb(t)).replace(/[^a-z ]/g, ' ').trim();
+  let la = 0, lo = 0, n = 0;
+  for (const s of A.streets) if (s.sub === loc || (!s.sub && s.city === loc)) for (let i = s.from; i < s.to; i += 3) { la += A.lat[i]; lo += A.lng[i]; n++ }
+  if (!n) for (const s of A.streets) if (s.city === loc) for (let i = s.from; i < s.to; i += 3) { la += A.lat[i]; lo += A.lng[i]; n++ }
+  if (n) return { lat: la / n / 1e6, lng: lo / n / 1e6, label: tc(loc), q: 'place' };
+  const parts = t.split(' ');
+  for (let k = parts.length; k >= 1; k--) {
+    const ids = A.byName.get(streetKey(parts.slice(0, k).join(' '))); if (!ids) continue;
+    const rest = parts.slice(k).join(' ');
+    const sid = ids.find(id => rest && (A.streets[id].sub.includes(rest) || A.streets[id].city.includes(rest))) ?? ids[0];
+    const s = A.streets[sid], i = (s.from + s.to) >> 1;
+    return { lat: A.lat[i] / 1e6, lng: A.lng[i] / 1e6, label: tc(s.st || parts.slice(0, k).join(' ')) + (s.sub ? ', ' + tc(s.sub) : ''), q: 'street' };
+  }
+  return null;
+}
 function geocodeOne(it) {
   if (!A) return null;
   const p = parseFme(it.addr);
@@ -292,6 +312,8 @@ onmessage = async ev => {
       postMessage({ id: m.id, ok: true, nodes: G.N, addresses: A.nums.length });
     } else if (m.cmd === 'geocode') {
       postMessage({ id: m.id, ok: true, res: m.items.map(it => ({ id: it.id, r: geocodeOne({ ...it, suburb: fixSuburb(it.suburb) }) })) });
+    } else if (m.cmd === 'place') {
+      postMessage({ id: m.id, ok: true, r: placeOne(m.q) });
     } else if (m.cmd === 'optimise') {
       const M = buildMatrix(m.pts);
       const order = optimise(M, m.opt);
