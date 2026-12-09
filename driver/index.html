@@ -21,14 +21,14 @@ body{background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,-apple-syste
 button,a{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-.app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.app{max-width:520px;margin:0 auto;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 .bar{display:flex;align-items:center;gap:10px}
 .bar .t{flex:1}
 .bar .run{font-size:14px;color:var(--mute);font-weight:600}
 .bar .pos{font-size:18px;font-weight:800}
 .runbtn{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700}
 .prog{height:6px;border-radius:99px;background:var(--line);margin:10px 0 14px;overflow:hidden}.prog i{display:block;height:100%;background:var(--lime);width:0;transition:width .3s}
-.cover{position:relative;aspect-ratio:1/1;max-height:46dvh;width:100%;border-radius:20px;overflow:hidden;background:light-dark(#e3e6df,#111c30);box-shadow:0 10px 30px #0b2a5b26}
+.cover{position:relative;flex:1 1 auto;min-height:150px;width:100%;border-radius:20px;overflow:hidden;background:light-dark(#e3e6df,#111c30);box-shadow:0 10px 30px #0b2a5b26}
 .cover #lmap{position:absolute;inset:0}
 .pin{display:grid;place-items:center;border-radius:50%;font-weight:900;color:#fff;background:#0b2a5b;border:2px solid #fff;box-shadow:0 2px 6px #0006;font-size:12px}
 .pin.dn{background:#8a96aa}.pin.p{background:#a4d233;color:#0b2a5b}
@@ -36,15 +36,18 @@ button,a{font:inherit;color:inherit}button{cursor:pointer}
 .pin.dep{border-radius:6px;background:#a4d233;color:#0b2a5b;border-color:#0b2a5b}
 .leaflet-container{font:inherit}.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:22px}
 .cover,.wmap{touch-action:none}.leaflet-control-attribution{font-size:10px!important}
-.info{padding:16px 2px 4px}
-.addr{font-size:28px;font-weight:850;line-height:1.1;letter-spacing:-.3px}
+#main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.info{padding:14px 2px 0;flex:none}
+.addr{font-size:26px;font-weight:850;line-height:1.1;letter-spacing:-.3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .meta{font-size:16px;color:var(--mute);margin-top:6px}.meta b{color:var(--ink)}.late{color:var(--red);font-weight:700}
 .jobs{margin-top:10px;font-size:15px;display:grid;gap:4px}
-.jobs div{display:flex;gap:8px;align-items:baseline}
+.jobs div{display:flex;gap:8px;align-items:baseline}.jobs div>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more{margin-top:8px;width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px;text-align:left;padding:0 14px;display:flex;justify-content:space-between;align-items:center}
+.jl{display:grid;gap:8px}.jl div{background:var(--card);border-radius:12px;padding:10px 12px}.jl b{font-size:16px}.jl .c{color:var(--mute);font-size:14px;margin-top:2px}
 .tag{flex:none;font-size:11px;font-weight:800;padding:2px 6px;border-radius:5px;background:var(--blue);color:#fff}.tag.p{background:var(--lime);color:var(--blue)}
 .jobs .c{color:var(--mute);font-size:13px}
 .brk{margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--lime) 30%,transparent);font-weight:700;font-size:15px}
-.ctrl{margin-top:auto;padding-top:18px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.ctrl{flex:none;padding-top:14px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
 .ctrl .side{height:68px;border-radius:18px;border:0;background:var(--card);font-weight:800;font-size:18px;box-shadow:0 2px 10px #0b2a5b1a}
 .ctrl .side:disabled{opacity:.3}
 .nav{width:104px;height:104px;border-radius:50%;background:var(--lime);color:var(--blue);display:grid;place-items:center;text-decoration:none;font-weight:900;font-size:15px;box-shadow:0 10px 26px #a4d23377}
@@ -66,7 +69,7 @@ button,a{font:inherit;color:inherit}button{cursor:pointer}
 .sheet li.d button{opacity:.5}
 .sheet .n{font-weight:900;font-size:20px;text-align:center}.sheet .a{font-weight:700}.sheet .s{font-size:13px;color:var(--mute)}.sheet .e{font-weight:700;font-size:15px}
 .sheet .close{margin-top:10px;min-height:50px;border-radius:14px;border:0;background:var(--blue);color:#fff;font-weight:800}
-.empty{padding:60px 20px;text-align:center;color:var(--mute)}
+.empty{margin:auto 0;padding:40px 20px;text-align:center;color:var(--mute)}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
@@ -81,6 +84,7 @@ button,a{font:inherit;color:inherit}button{cursor:pointer}
     <button class="side" id="next" aria-label="Next stop">Next ▶</button>
   </div>
 </div>
+<div class="sheet" id="jsheet" hidden><div class="in"><div class="scroll"><h2 id="jsT"></h2><div class="sub" id="jsS"></div><div class="jl" id="jsL"></div></div><button class="close" id="jsC">Close</button></div></div>
 <div class="sheet" id="sheet" hidden><div class="in"><div class="scroll"><h2 id="shT">The run</h2><div class="sum" id="shSum"></div><h3>Stops</h3><ol id="shL"></ol><h3>Whole route</h3><div class="wmap"><div id="wmap" role="img" aria-label="Map of the whole route"></div></div></div><button class="close" id="shC">Close</button></div></div>
 <script>
 {
@@ -104,6 +108,13 @@ function header(){
   $('pos').textContent=cur>=n?'Run complete':`Stop ${cur+1} of ${n}`;
   $('bar').style.width=(n?Math.min(cur,n)/n*100:0)+'%';
 }
+const jobLine=j=>`<div><span class="tag${j[0]==='P'?' p':''}">${j[0]==='P'?'PICK UP':'DELIVER'}</span><span>${esc(j[2]||'')}${j[3]>1?` · ${j[3]} items`:''} <span class="c">${esc(j[1])}</span></span></div>`;
+function jobsSheet(){
+  const s=R.stops[order[cur]];
+  $('jsT').textContent=s.a;$('jsS').textContent=[s.b,'ETA '+s.eta,s.due?'due '+s.due:''].filter(Boolean).join(' · ');
+  $('jsL').innerHTML=s.j.map(j=>`<div><span class="tag${j[0]==='P'?' p':''}">${j[0]==='P'?'PICK UP':'DELIVER'}</span> <b>${esc(j[2]||'')}</b><div class="c">${esc(j[1])}${j[3]?` · ${j[3]} item${j[3]>1?'s':''}`:''}${j[4]?' · '+esc(j[4]):''}</div></div>`).join('');
+  $('jsheet').hidden=false;$('jsheet').querySelector('.scroll').scrollTop=0;
+}
 function stopView(i){
   const s=R.stops[order[i]],brk=(R.brk||[]).find(x=>x[1]===s.n);
   const nD=s.j.filter(j=>j[0]==='D').length,nP=s.j.length-nD;
@@ -111,7 +122,8 @@ function stopView(i){
   <div class="info">
     <div class="addr">${esc(s.a)}</div>
     <div class="meta">${esc(s.b||'')}${s.b?' · ':''}ETA <b>${esc(s.eta)}</b>${s.due?` · due ${esc(s.due)}`:''}${s.late?' <span class="late">late</span>':''}</div>
-    <div class="jobs">${s.j.map(j=>`<div><span class="tag${j[0]==='P'?' p':''}">${j[0]==='P'?'PICK UP':'DELIVER'}</span><span>${esc(j[2]||'')}${j[3]>1?` · ${j[3]} items`:''} <span class="c">${esc(j[1])}${j[4]?' · '+esc(j[4]):''}</span></span></div>`).join('')}</div>
+    <div class="jobs">${s.j.slice(0,s.j.length>2?1:2).map(jobLine).join('')}</div>
+    ${s.j.length>2?`<button class="more" id="moreBtn" aria-label="Show all jobs at this stop"><span>${s.j.length} jobs · ${nD} deliver${nP?` · ${nP} pick up`:''} · ${s.j.reduce((a,j)=>a+(+j[3]||0),0)} items</span><span>Details ▾</span></button>`:''}
     ${brk?`<div class="brk">☕ 30-min break after this stop (~${esc(brk[0])})</div>`:''}
   </div>`;
 }
@@ -136,9 +148,10 @@ function drawWhole(){
   R.stops.forEach((x,i)=>{if(x.lat==null)return;const k=order.indexOf(i),isP=x.j.every(j=>j[0]==='P');L.marker([x.lat,x.lng],{icon:pin(k===cur?'cur':k<cur?'dn':isP?'p':'',x.n,k===cur?34:24),zIndexOffset:k===cur?1000:0,interactive:false}).addTo(WMAP);pts.push([x.lat,x.lng])});
   if(pts.length>1)WMAP.fitBounds(pts,{padding:[24,24]});else if(pts.length)WMAP.setView(pts[0],13);
 }
-$('runBtn').onclick=sheet;$('shC').onclick=()=>{$('sheet').hidden=true};
+$('runBtn').onclick=sheet;$('jsC').onclick=()=>{$('jsheet').hidden=true};$('jsheet').addEventListener('click',e=>{if(e.target.id==='jsheet')$('jsheet').hidden=true});
+$('main').addEventListener('click',e=>{if(e.target.closest('#moreBtn'))jobsSheet()});$('shC').onclick=()=>{$('sheet').hidden=true};
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('sheet').hidden=true;const b=e.target.closest('[data-go]');if(b){cur=+b.dataset.go;$('sheet').hidden=true;saveState();render()}});
-function go(d){cur=Math.max(0,Math.min(order.length,cur+d));saveState();render();scrollTo(0,0)}
+function go(d){cur=Math.max(0,Math.min(order.length,cur+d));saveState();render()}
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
 // swipe left/right on the cover = next/back
@@ -159,20 +172,16 @@ function drawArt(fitAll){
   MAP=L.map(el,{zoomControl:true,attributionControl:true,dragging:true,touchZoom:true,doubleClickZoom:true,scrollWheelZoom:true,tap:true});MAP.attributionControl.setPrefix(false);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MAP);
   const k=order[cur],s=R.stops[k];
-  const doneSet=new Set(order.slice(0,cur));
-  if(ROUTE){
-    L.polyline(ROUTE,{color:'#1d4ed8',weight:4,opacity:.45}).addTo(MAP);
-    if(LEGIX&&order.every((v,i)=>v===i)){const ci=R.stops.indexOf(s),a=ci>0?LEGIX[ci-1]:0,b=LEGIX[ci];
-      if(b>a){L.polyline(ROUTE.slice(a,b+1),{color:'#ffffff',weight:10,opacity:.9}).addTo(MAP);L.polyline(ROUTE.slice(a,b+1),{color:'#0b2a5b',weight:6}).addTo(MAP)}}
-  }
-  if(R.dep)L.marker(R.dep,{icon:pin('dep','D',24),interactive:false}).addTo(MAP);
-  R.stops.forEach((x,i)=>{if(x.lat==null||i===k)return;const isP=x.j.every(j=>j[0]==='P');L.marker([x.lat,x.lng],{icon:pin(doneSet.has(i)?'dn':isP?'p':'',x.n,24),interactive:false}).addTo(MAP)});
+  const prevS=cur>0?R.stops[order[cur-1]]:null,from=prevS&&prevS.lat!=null?[prevS.lat,prevS.lng]:R.dep;
+  let leg=null;
+  if(ROUTE&&LEGIX&&order.every((v,i)=>v===i)){const ci=order[cur],a=ci>0?LEGIX[ci-1]:0,b=LEGIX[ci];if(b>a)leg=ROUTE.slice(a,b+1)}
+  if(!leg&&from&&s.lat!=null)leg=[from,[s.lat,s.lng]];
+  if(leg){L.polyline(leg,{color:'#ffffff',weight:10,opacity:.9}).addTo(MAP);L.polyline(leg,{color:'#1d4ed8',weight:6,dashArray:leg.length===2?'8 8':null}).addTo(MAP)}
+  if(from)L.marker(from,{icon:prevS?pin('dn',prevS.n,26):pin('dep','D',26),interactive:false}).addTo(MAP);
   if(s.lat!=null)L.marker([s.lat,s.lng],{icon:pin('cur',s.n,42),zIndexOffset:1000,interactive:false}).addTo(MAP);
-  // frame: the leg into this stop (previous stop -> this stop), or the whole run
-  const prevS=cur>0?R.stops[order[cur-1]]:null,pts=[];
-  if(fitAll||s.lat==null){R.stops.forEach(x=>{if(x.lat!=null)pts.push([x.lat,x.lng])});if(R.dep)pts.push(R.dep)}
-  else{pts.push([s.lat,s.lng]);if(prevS&&prevS.lat!=null)pts.push([prevS.lat,prevS.lng]);else if(R.dep)pts.push(R.dep)}
-  if(pts.length===1)MAP.setView(pts[0],15);else MAP.fitBounds(pts,{padding:[36,36],maxZoom:16});
+  const pts=leg?leg.slice():[];if(s.lat!=null)pts.push([s.lat,s.lng]);
+  const fit=()=>{MAP.invalidateSize();if(pts.length>1)MAP.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(pts.length)MAP.setView(pts[0],15)};
+  fit();setTimeout(fit,250);
 }
 function render(){
   header();
