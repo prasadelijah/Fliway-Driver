@@ -33,7 +33,7 @@ button,a{font:inherit;color:inherit}button{cursor:pointer}
 .pin{display:grid;place-items:center;border-radius:50%;font-weight:900;color:#fff;background:#0b2a5b;border:2px solid #fff;box-shadow:0 2px 6px #0006;font-size:12px}
 .pin.dn{background:#8a96aa}.pin.p{background:#a4d233;color:#0b2a5b}
 .pin.cur{background:#a4d233;color:#0b2a5b;font-size:18px;border:3px solid #0b2a5b;box-shadow:0 0 0 6px #a4d23366,0 4px 12px #0007}
-.pin.dep{border-radius:6px;background:#a4d233;color:#0b2a5b;border-color:#0b2a5b}
+.pin.st{background:#fff}.pin.dep{border-radius:6px;background:#a4d233;color:#0b2a5b;border-color:#0b2a5b}
 .leaflet-container{font:inherit}.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:22px}
 .cover,.wmap{touch-action:none}.leaflet-control-attribution{font-size:10px!important}
 #main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
@@ -144,9 +144,14 @@ function drawWhole(){
   WMAP=L.map(el,{zoomControl:true,dragging:true,touchZoom:true,doubleClickZoom:true,scrollWheelZoom:true});WMAP.attributionControl.setPrefix(false);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(WMAP);
   if(ROUTE)L.polyline(ROUTE,{color:'#1d4ed8',weight:4,opacity:.8}).addTo(WMAP);
-  const pts=[];if(R.dep){L.marker(R.dep,{icon:pin('dep','D',24),interactive:false}).addTo(WMAP);pts.push(R.dep)}
-  R.stops.forEach((x,i)=>{if(x.lat==null)return;const k=order.indexOf(i),isP=x.j.every(j=>j[0]==='P');L.marker([x.lat,x.lng],{icon:pin(k===cur?'cur':k<cur?'dn':isP?'p':'',x.n,k===cur?34:24),zIndexOffset:k===cur?1000:0,interactive:false}).addTo(WMAP);pts.push([x.lat,x.lng])});
-  if(pts.length>1)WMAP.fitBounds(pts,{padding:[24,24]});else if(pts.length)WMAP.setView(pts[0],13);
+  const pts=[];
+  if(R.st){L.marker(R.st,{icon:pin('dep st','S',26),zIndexOffset:500}).bindPopup('<b>Start</b>').addTo(WMAP);pts.push(R.st)}
+  if(R.dep){L.marker(R.dep,{icon:pin('dep','D',26),zIndexOffset:500}).bindPopup('<b>Depot</b>'+(R.back?'<br>back ~'+esc(R.back):'')).addTo(WMAP);pts.push(R.dep)}
+  R.stops.forEach((x,i)=>{if(x.lat==null)return;const k=order.indexOf(i),isP=x.j.every(j=>j[0]==='P'),c=k===cur;
+    L.marker([x.lat,x.lng],{icon:pin(c?'cur':k<cur?'dn':isP?'p':'',x.n,c?36:28),zIndexOffset:c?1000:600-k})
+     .bindPopup(`<b>${x.n}. ${esc(x.a)}</b><br>${esc(x.b||'')} · ETA ${esc(x.eta)}<br>${x.j.length} job${x.j.length>1?'s':''}`).addTo(WMAP);pts.push([x.lat,x.lng])});
+  const fit=()=>{WMAP.invalidateSize();if(pts.length>1)WMAP.fitBounds(pts,{padding:[28,28]});else if(pts.length)WMAP.setView(pts[0],13)};
+  fit();setTimeout(fit,300);
 }
 $('runBtn').onclick=sheet;$('jsC').onclick=()=>{$('jsheet').hidden=true};$('jsheet').addEventListener('click',e=>{if(e.target.id==='jsheet')$('jsheet').hidden=true});
 $('main').addEventListener('click',e=>{if(e.target.closest('#moreBtn'))jobsSheet()});$('shC').onclick=()=>{$('sheet').hidden=true};
@@ -172,12 +177,12 @@ function drawArt(fitAll){
   MAP=L.map(el,{zoomControl:true,attributionControl:true,dragging:true,touchZoom:true,doubleClickZoom:true,scrollWheelZoom:true,tap:true});MAP.attributionControl.setPrefix(false);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(MAP);
   const k=order[cur],s=R.stops[k];
-  const prevS=cur>0?R.stops[order[cur-1]]:null,from=prevS&&prevS.lat!=null?[prevS.lat,prevS.lng]:R.dep;
+  const prevS=cur>0?R.stops[order[cur-1]]:null,from=prevS&&prevS.lat!=null?[prevS.lat,prevS.lng]:(R.st||R.dep);
   let leg=null;
   if(ROUTE&&LEGIX&&order.every((v,i)=>v===i)){const ci=order[cur],a=ci>0?LEGIX[ci-1]:0,b=LEGIX[ci];if(b>a)leg=ROUTE.slice(a,b+1)}
   if(!leg&&from&&s.lat!=null)leg=[from,[s.lat,s.lng]];
   if(leg){L.polyline(leg,{color:'#ffffff',weight:10,opacity:.9}).addTo(MAP);L.polyline(leg,{color:'#1d4ed8',weight:6,dashArray:leg.length===2?'8 8':null}).addTo(MAP)}
-  if(from)L.marker(from,{icon:prevS?pin('dn',prevS.n,26):pin('dep','D',26),interactive:false}).addTo(MAP);
+  if(from)L.marker(from,{icon:prevS?pin('dn',prevS.n,26):R.st?pin('dep st','S',26):pin('dep','D',26),interactive:false}).addTo(MAP);
   if(s.lat!=null)L.marker([s.lat,s.lng],{icon:pin('cur',s.n,42),zIndexOffset:1000,interactive:false}).addTo(MAP);
   const pts=leg?leg.slice():[];if(s.lat!=null)pts.push([s.lat,s.lng]);
   const fit=()=>{MAP.invalidateSize();if(pts.length>1)MAP.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(pts.length)MAP.setView(pts[0],15)};

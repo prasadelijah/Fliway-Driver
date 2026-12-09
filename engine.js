@@ -216,13 +216,13 @@ function makeEval(M, o) {
       if (o.rank) { const r = o.rank[s]; if (r < maxRank) inv++; else maxRank = r }
       t += o.svc[s] * 60; prev = s;
     }
-    if (o.home) t += T[prev * n + 0];
+    if (o.home) t += T[prev * n + (o.end || 0)];
     cost = t - o.start * 60 + late + pickBeforeDel * 36000 + inv * 36000;
     return cost;
   };
 }
 function optimise(M, o) {
-  const n = M.n, T = M.T, ids = []; for (let i = 1; i < n; i++) ids.push(i);
+  const n = M.n, T = M.T, ids = []; for (let i = 1; i < n; i++) if (i !== o.end) ids.push(i);
   const ev = makeEval(M, o);
   if (ids.length <= 1) return ids;
   let best = null, bestC = Infinity;
@@ -265,8 +265,8 @@ function lateCount(M, order, o) {
   for (const s of order) { t += M.T[prev * n + s]; if (o.due && o.due[s] != null && t > o.due[s] * 60) late++; t += o.svc[s] * 60; prev = s }
   return late;
 }
-function legsFor(M, order, home) {
-  const seqIdx = [0, ...order, ...(home ? [0] : [])];
+function legsFor(M, order, home, end) {
+  const seqIdx = [0, ...order, ...(home ? [end || 0] : [])];
   const legSec = [], legM = [], geom = [], back = [];
   for (let k = 1; k < seqIdx.length; k++) {
     const isBack = home && k === seqIdx.length - 1, out = isBack ? back : geom;
@@ -295,13 +295,13 @@ onmessage = async ev => {
     } else if (m.cmd === 'optimise') {
       const M = buildMatrix(m.pts);
       const order = optimise(M, m.opt);
-      const L = legsFor(M, order, m.opt.home);
+      const L = legsFor(M, order, m.opt.home, m.opt.end);
       let alt = null;
       const hasDue = m.opt.due && m.opt.due.some(v => v != null);
       if (hasDue) {
         const o2 = { ...m.opt, dueAware: !m.opt.dueAware };
         const order2 = optimise(M, o2);
-        const L2 = legsFor(M, order2, m.opt.home);
+        const L2 = legsFor(M, order2, m.opt.home, m.opt.end);
         alt = { dueAware: o2.dueAware, km: L2.legM.reduce((a, b) => a + b, 0) / 1000, driveMin: L2.legSec.reduce((a, b) => a + b, 0) / 60, late: lateCount(M, order2, m.opt) };
       }
       postMessage({ id: m.id, ok: true, order, ...L, late: lateCount(M, order, m.opt), alt });
@@ -331,7 +331,7 @@ onmessage = async ev => {
       postMessage({ id: m.id, ok: true, roads: out, count }, out.flatMap(x => [x.c.buffer, x.o.buffer]));
     } else if (m.cmd === 'legs') {
       const M = buildMatrix(m.pts);
-      postMessage({ id: m.id, ok: true, order: m.order, ...legsFor(M, m.order, m.home) });
+      postMessage({ id: m.id, ok: true, order: m.order, ...legsFor(M, m.order, m.home, m.end) });
     }
   } catch (e) { postMessage({ id: m.id, ok: false, error: String(e && e.message || e) }) }
 };
