@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b2a5b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Driver Run</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="lib/leaflet.css">
 <style>
 /* VOICE: a music player for the day's run, nothing extra
    IDEA: Spotify's now-playing screen: the stop is the track, the route map is the cover art
@@ -73,7 +73,8 @@ button,a{font:inherit;color:inherit}button{cursor:pointer}
 .sheet .close{margin-top:10px;min-height:50px;border-radius:14px;border:0;background:var(--blue);color:#fff;font-weight:800}
 .empty{margin:auto 0;padding:40px 20px;text-align:center;color:var(--mute)}
 </style>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="lib/leaflet.js"></script>
+<script>window.onerror=function(m){var e=document.getElementById('main');if(e&&!e.innerHTML)e.innerHTML='<div class="empty">Couldn\'t open this run ('+String(m).slice(0,80)+'). Close the tab and tap the link again.</div>'}</script>
 </head>
 <body>
 <div class="app">
